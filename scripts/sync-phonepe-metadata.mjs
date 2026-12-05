@@ -7,10 +7,28 @@ const MAX_TITLE_LENGTH = 30;
 const MAX_DESCRIPTION_LENGTH = 4000;
 const PACKAGE_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 
+export const PHONEPE_SUPPORTED_LANGUAGES = [
+  'en',
+  'gu',
+  'mr',
+  'hi',
+  'te',
+  'ta',
+  'bn',
+  'pa',
+  'or',
+  'ml',
+  'kn',
+  'as',
+  'ur',
+];
+
+const SUPPORTED_LANGUAGE_SET = new Set(PHONEPE_SUPPORTED_LANGUAGES);
+
 /**
  * Pure validator for PhonePe Appstore metadata JSON.
- * Validates packageName, title[], description[], field types, character limits,
- * and duplicate (country, language) pairs.
+ * Validates packageName, title[], description[], field types, supported
+ * PhonePe language codes, character limits, and duplicate (country, language) pairs.
  *
  * @param {unknown} data
  * @returns {{ valid: boolean, errors: string[] }}
@@ -53,6 +71,10 @@ function validateLocalizedArray(items, fieldName, maxLen, errors) {
     }
     if (typeof language !== 'string' || language.trim().length === 0) {
       errors.push(`${prefix}.language must be a non-empty string.`);
+    } else if (!SUPPORTED_LANGUAGE_SET.has(language.trim())) {
+      errors.push(
+        `${prefix}.language "${language}" is not supported by PhonePe Appstore (allowed: ${PHONEPE_SUPPORTED_LANGUAGES.join(', ')}).`
+      );
     }
     if (typeof value !== 'string' || value.trim().length === 0) {
       errors.push(`${prefix}.value must be a non-empty string.`);

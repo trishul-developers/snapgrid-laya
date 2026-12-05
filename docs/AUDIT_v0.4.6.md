@@ -70,18 +70,18 @@ Measured with `node scripts/bench-engine.mjs` on Node `v18.20.4`:
 - [x] Schedule Web Audio notes on `ctx.currentTime` with node cleanup in `osc.onended` and suspend/resume `AudioContext` on `visibilitychange`.
 - [x] Add comprehensive unit tests (`tests/engine-board.test.js`, `tests/engine-bag.test.js`, `tests/engine-scoring.test.js`, `tests/storage.test.js`) and micro-benchmarks (`scripts/bench-engine.mjs`).
 
-### PR 3: Accessibility, Localization, UX & Responsive Layout (`audit/3-a11y-i18n-ux`)
-- [ ] Harden modals with `inert` background handling, `role="dialog"`, `aria-modal="true"`, focus trap, and `Escape` key dismissal.
-- [ ] Remove `user-scalable=no` from viewport meta tag to preserve pinch-zoom accessibility.
-- [ ] Respect `prefers-reduced-motion: reduce` across animations, screen shake, and particle effects.
-- [ ] Add full keyboard play support, semantic `<button>` controls, `:focus-visible` rings, minimum 44px touch targets, and ARIA live regions for score/combo/status announcements.
-- [ ] Fix WCAG contrast ratios across themes and add an Okabe-Ito colorblind-safe palette.
-- [ ] Fix missing Tamil translation keys and corrupted Tamil grapheme (`லய மீட்டர்`).
-- [ ] Fix `easy_mode` localization binding, synchronize `<html lang="...">` with active language, and enforce `letter-spacing: 0` for Indic scripts to prevent conjunct breakage.
-- [ ] Fix Settings layout overflow with `flex-wrap`.
-- [ ] Hide tray during Game-Over board review mode and synchronize Undo button state.
-- [ ] Improve landscape/desktop responsive `@media` layouts and `max(8px, env(safe-area-inset-*))` safe-area padding.
-- [ ] Persist tutorial completion state cleanly across sessions.
+### PR 3: Accessibility, Localization, UX & Responsive Layout (`audit/3-ui-a11y-i18n-responsive`)
+- [x] Harden modals with `inert` background handling, `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, focus trap, focus restoration, `Escape` key dismissal, and backdrop-click dismissal.
+- [x] Remove `user-scalable=no` and `maximum-scale=1.0` from viewport meta tag to preserve pinch-zoom accessibility.
+- [x] Respect `prefers-reduced-motion: reduce` across animations and `ParticleSystem.burst()`.
+- [x] Add full keyboard play support (`1`–`4`, Arrow keys, `Enter`/`Space`, `Escape`), semantic `<button>` controls, `:focus-visible` rings, minimum 44px/40px touch targets, `progressbar` ARIA attributes on `#cadence-bar`, and `#sr-announcer` ARIA live region.
+- [x] Fix WCAG AA contrast ratios across themes, replace animated `filter: brightness()` / `box-shadow` with compositor-only pseudo-element opacity animations, remove dead CSS/DOM, and add an Okabe-Ito colorblind-safe palette (`PALETTES.colorblind`).
+- [x] Fix missing Tamil translation keys (`update_available`, `refresh`) and corrupted Tamil grapheme (`லய மீட்டர்`).
+- [x] Fix `refill_mode` / `easy_short` / `hard_short` / `colorblind_palette` localization across all 11 languages, synchronize `<html lang="...">`, format scores/dates via `Intl.NumberFormat`/`Intl.DateTimeFormat`, and enforce `letter-spacing: 0` + `line-height: 1.48` for Indic scripts.
+- [x] Fix Settings layout overflow with `flex-wrap`, flexible segmented controls, and wrapping tutorial hint pills.
+- [x] Hide tray during Game-Over board review mode, remove duplicate banner title, clean up `history.state.layaGameOver`, and synchronize Undo button state.
+- [x] Improve landscape/desktop responsive `@media` layouts and `max(8px, env(safe-area-inset-*))` safe-area padding.
+- [x] Persist `laya_tutorial_seen` cleanly after first piece drag/placement, make `.tutorial-hand` theme-aware, add `tests/i18n-a11y.test.js` (30/30 total tests), and fold in PR 2 hardening touches (`lostpointercapture`, centralized `cancelAnimationFrame` in `finishDrag()`, `colFlags` deduplication in `clearLines()`).
 
 ### PR 4: PWA, Offline Security, Android Release & Documentation (`audit/4-pwa-android-docs`)
 - [ ] Remove forced `skipWaiting()` from `public/sw.js`, add Capacitor native guard so SW does not register inside Android WebView, add precache error handling, and add offline `.catch()` fallbacks.

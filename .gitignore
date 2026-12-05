@@ -3,9 +3,18 @@ build/
 dist/
 coverage/
 .DS_Store
+Thumbs.db
 *.log
 .env*
-!.env.example
+
+# Editor & IDE
+.vscode/
+.idea/
+
+# Temporary Assets & Local Release Bundles
+temp-shots/
+store-assets/temp_*.svg
+store-assets/*.zip
 
 # Android & Build Artifacts
 .gradle/

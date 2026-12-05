@@ -318,6 +318,7 @@ jobs:
             *Laya* (लय: Rhythm / Dissolution) is a 100% offline, ad-free mobile & web block puzzle game with 11 Indian localizations.
 
             ### Downloads
+            * **PhonePe Appstore (Indus Appstore):** Install directly from the [PhonePe Appstore](https://www.phonepeappstore.com/apps/puzzle/laya/com.laya.snapgrid/?page=details&id=com.laya.snapgrid).
             * **Android APK (`.apk`):** Download [Laya.apk](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/Laya.apk) (permanent direct link) or `Laya-v${{ steps.app_version.outputs.version }}.apk` directly to your Android device and install.
             * **Google Play Bundle (`.aab`):** `Laya-v${{ steps.app_version.outputs.version }}.aab` (signed Play Store release bundle when signing secrets are configured).
             * **Offline WebApp Bundle (`.zip`):** Download [laya-webapp.zip](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/laya-webapp.zip) (permanent direct link) or `laya-webapp-v${{ steps.app_version.outputs.version }}.zip` to host on any static web server or run locally in any browser.
@@ -326,3 +327,56 @@ jobs:
             Licensed under the MIT License.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # =========================================================================
+  # JOB 4: Publish Release APK to PhonePe Appstore (Indus Appstore)
+  # =========================================================================
+  publish-phonepe-appstore:
+    name: Publish to PhonePe Appstore
+    needs: [build-android-apk]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+
+      - name: Read App Version
+        id: app_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check PhonePe Appstore API Token
+        id: token_check
+        env:
+          INDUS_APP_STORE_API_TOKEN: ${{ secrets.INDUS_APP_STORE_API_TOKEN }}
+        run: |
+          if [ -n "$INDUS_APP_STORE_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "INDUS_APP_STORE_API_TOKEN is configured; proceeding with PhonePe Appstore upload."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::INDUS_APP_STORE_API_TOKEN secret is not set; skipping automated PhonePe Appstore publishing."
+          fi
+
+      - name: Download Android Artifact
+        if: steps.token_check.outputs.configured == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-apk
+          path: release-files
+
+      - name: Publish APK to PhonePe Appstore
+        if: steps.token_check.outputs.configured == 'true'
+        uses: PhonePe/Indus-Flows@d0b550922eff1366945ffe6137a44609752c6dc4 # v1
+        with:
+          file_path: release-files/Laya-v${{ steps.app_version.outputs.version }}.apk
+          file_type: 'apk'
+          package_name: 'com.laya.snapgrid'
+          api_token: ${{ secrets.INDUS_APP_STORE_API_TOKEN }}
+          release_notes: "Laya Snapgrid v${{ steps.app_version.outputs.version }}: Okabe-Ito colorblind-safe palette, full keyboard & accessibility support, Android 16 (SDK 36) edge-to-edge, 11 offline Indian languages, and zero ads."

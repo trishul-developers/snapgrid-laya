@@ -3,6 +3,9 @@
   <h1>Laya Snapgrid</h1>
   <p>An offline, mindful block puzzle for the web and Android.</p>
   <p>
+    <a href="https://www.phonepeappstore.com/apps/puzzle/laya/com.laya.snapgrid/?page=details&id=com.laya.snapgrid">
+      <img src="https://img.shields.io/badge/PhonePe%20Appstore-Download-5f259f?style=flat&logo=android&logoColor=white" alt="Download on PhonePe Appstore" />
+    </a>
     <a href="https://github.com/trishul-developers/snapgrid-laya/releases/latest">
       <img src="https://img.shields.io/github/v/release/trishul-developers/snapgrid-laya?color=0ea5e9&label=release" alt="Latest Release" />
     </a>
@@ -16,6 +19,12 @@
 <div align="center">
   <img src="docs/screenshots/laya-snapgrid-v0.3.1.png" width="360" alt="Laya Snapgrid gameplay on a mobile-sized screen" />
 </div>
+
+## Installation & Downloads
+
+- **PhonePe Appstore (Indus Appstore):** Install the official Android release directly from the [PhonePe Appstore](https://www.phonepeappstore.com/apps/puzzle/laya/com.laya.snapgrid/?page=details&id=com.laya.snapgrid).
+- **Direct Android APK:** Download the latest signed [`Laya.apk`](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/Laya.apk) from [GitHub Releases](https://github.com/trishul-developers/snapgrid-laya/releases/latest) (verify integrity with `SHA256SUMS.txt`).
+- **Offline WebApp / PWA:** Download [`laya-webapp.zip`](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/laya-webapp.zip) to host statically or install as an offline Progressive Web App in any modern browser.
 
 ## Features
 
@@ -72,6 +81,18 @@ npm run dev
 | `node scripts/bench-engine.mjs` | Run engine micro-benchmarks (preview lines, weighted draw, particle swap-and-pop) |
 | `npm run assets:icons` | Regenerate Android launcher mipmaps via headless Chrome (`CHROME_PATH` optional) |
 | `npm run assets:screenshots` | Regenerate store marketing screenshots from `dist/` via headless Chrome |
+
+### Automated PhonePe Appstore CI Publishing
+
+The release workflow template (`docs/ci/package-and-release.yml`) includes a `publish-phonepe-appstore` job that uploads the signed `Laya-v<version>.apk` to the [PhonePe Appstore](https://www.phonepeappstore.com/apps/puzzle/laya/com.laya.snapgrid/?page=details&id=com.laya.snapgrid) using the official SHA-pinned [`PhonePe/Indus-Flows`](https://github.com/PhonePe/Indus-Flows) action whenever a `v*` tag is pushed or `workflow_dispatch` is run with `create_release=true`.
+
+To enable automated publishing, add the following repository secret under **Settings → Secrets and variables → Actions**:
+
+| Secret | Required For | Description |
+| --- | --- | --- |
+| `INDUS_APP_STORE_API_TOKEN` | PhonePe Appstore upload | Developer API token generated from the PhonePe / Indus Appstore Developer Console (**Tools & Resources**). If omitted, the PhonePe Appstore job skips gracefully with a notice so GitHub Releases still succeed. |
+
+Store listing copy, localized metadata, and asset checklists live in [`store-assets/PHONEPE_APPSTORE_LISTING.md`](store-assets/PHONEPE_APPSTORE_LISTING.md).
 
 ## Tuning gameplay
 

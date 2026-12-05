@@ -91,6 +91,14 @@ function generateInnerHtml({
       --color-corner: #606C38;
       --color-tshape: #8B5D33;
       --color-zshape: #BC6C25;
+    `,
+    colorblind: `
+      --color-dot: #D55E00;
+      --color-bar: #0072B2;
+      --color-square: #F0E442;
+      --color-corner: #009E73;
+      --color-tshape: #CC79A7;
+      --color-zshape: #E69F00;
     `
   };
 
@@ -361,7 +369,7 @@ function generateMarketingSvg({
   <g transform="translate(0, 110)">
     <!-- Pill Badge -->
     <g transform="translate(540, 0)">
-      <rect x="-160" y="0" width="320" height="42" rx="21" fill="rgba(255, 255, 255, 0.08)" stroke="${accentColor}" stroke-width="2" />
+      <rect x="-195" y="0" width="390" height="42" rx="21" fill="rgba(255, 255, 255, 0.08)" stroke="${accentColor}" stroke-width="2" />
       <text x="0" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="900" fill="${accentColor}" text-anchor="middle" letter-spacing="1.5">${escapeXml(badgeText)}</text>
     </g>
 
@@ -504,9 +512,9 @@ const b64_1 = fs.readFileSync(innerPng1).toString('base64');
 
 const svg1 = generateMarketingSvg({
   accentColor: '#38BDF8',
-  badgeText: '100% OFFLINE • ZERO ADS',
+  badgeText: '100% OFFLINE • ZERO ADS • SDK 36',
   title: 'MINDFUL 10×10 BLOCK PUZZLE',
-  subtitle: 'Relaxing Sanskrit "Laya" Dissolution & Tactile Grid',
+  subtitle: 'Relaxing Sanskrit "Laya" Dissolution & Edge-to-Edge Play',
   base64Png: b64_1
 });
 renderSvgToPng(svg1, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-1-classic-puzzle.png'));
@@ -561,7 +569,7 @@ const svg2 = generateMarketingSvg({
   accentColor: '#F59E0B',
   badgeText: 'FLOW CADENCE & COMBOS',
   title: 'DYNAMIC LAYA CADENCE',
-  subtitle: 'Keep Placed Blocks Flowing to Multi-Score',
+  subtitle: 'Chain 4-Second Rhythm Drops for Multiplied Line Clears',
   base64Png: b64_2
 });
 renderSvgToPng(svg2, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-2-cadence-combo.png'));
@@ -614,11 +622,11 @@ renderSvgToPng(svg3, path.join(baseDir, 'store-assets', 'screenshots', 'screensh
 console.log('✓ Screenshot 3 complete.');
 
 // ==========================================
-// SCREENSHOT 5: Curated Color Palettes (Cyber Neon)
+// SCREENSHOT 5: Okabe-Ito Colorblind-Safe & Curated Themes
 // ==========================================
-console.log('Rendering Screenshot 5: Color Themes...');
+console.log('Rendering Screenshot 5: Okabe-Ito Colorblind-Safe & Color Themes...');
 const map5 = {};
-// Vibrant Cyber Neon pattern
+// High-contrast Okabe-Ito colorblind-safe layout across all 6 block categories
 [[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7],[6,8]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-bar)' });
 [[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-dot)' });
 [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],[8,9]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-corner)' });
@@ -633,9 +641,25 @@ const tray5 = `
   <div class="tray-slot">${makePiece([[1,1,1]], 'var(--color-bar)', 26)}</div>
 </div>`;
 
+const themeRibbonOverlay5 = `
+<div style="position: absolute; bottom: 214px; left: 28px; right: 28px; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-radius: 18px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(56, 189, 248, 0.45); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);">
+  <div style="display: flex; flex-direction: column; gap: 2px;">
+    <span style="font-size: 0.95rem; font-weight: 800; color: #F8FAFC;">Okabe-Ito (Colorblind-Safe)</span>
+    <span style="font-size: 0.78rem; font-weight: 600; color: #94A3B8;">Also includes AMOLED Dark • Material Light • Cyber Neon • Terracotta</span>
+  </div>
+  <div style="display: flex; align-items: center; gap: 6px;">
+    <span style="width: 18px; height: 18px; border-radius: 50%; background: #D55E00;"></span>
+    <span style="width: 18px; height: 18px; border-radius: 50%; background: #0072B2;"></span>
+    <span style="width: 18px; height: 18px; border-radius: 50%; background: #F0E442;"></span>
+    <span style="width: 18px; height: 18px; border-radius: 50%; background: #009E73;"></span>
+    <span style="width: 18px; height: 18px; border-radius: 50%; background: #CC79A7;"></span>
+    <span style="width: 18px; height: 18px; border-radius: 50%; background: #E69F00;"></span>
+  </div>
+</div>`;
+
 const innerHtml5 = generateInnerHtml({
   theme: 'dark',
-  palette: 'neon',
+  palette: 'colorblind',
   gridSize: 10,
   score: '5,180',
   best: '14,200',
@@ -643,7 +667,8 @@ const innerHtml5 = generateInnerHtml({
   flow: '⚡ Laya Flow x2',
   meterPercent: 80,
   boardCellsHtml: makeGrid(10, map5),
-  trayHtml: tray5
+  trayHtml: tray5,
+  extraOverlayHtml: themeRibbonOverlay5
 });
 
 const innerPng5 = path.join(tempDir, 'inner-5.png');
@@ -651,10 +676,10 @@ renderScreenToPng(innerHtml5, innerPng5);
 const b64_5 = fs.readFileSync(innerPng5).toString('base64');
 
 const svg5 = generateMarketingSvg({
-  accentColor: '#EC4899',
-  badgeText: 'AMOLED DARK & MATERIAL LIGHT',
-  title: 'CURATED COLOR THEMES',
-  subtitle: 'Cyber Neon, Earthy Terracotta & Pastel Palettes',
+  accentColor: '#009E73',
+  badgeText: 'OKABE-ITO COLORBLIND-SAFE • WCAG AA',
+  title: 'ACCESSIBLE COLOR THEMES',
+  subtitle: 'Okabe-Ito Palette, AMOLED Dark, Material Light & Cyber Neon',
   base64Png: b64_5
 });
 renderSvgToPng(svg5, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-5-themes-palettes.png'));
@@ -716,9 +741,9 @@ const b64_6 = fs.readFileSync(innerPng6).toString('base64');
 
 const svg6 = generateMarketingSvg({
   accentColor: '#8B5CF6',
-  badgeText: 'STRATEGY & BOARD REVIEW',
+  badgeText: 'BOARD REVIEW • KEYBOARD PLAY',
   title: 'END-OF-GAME BOARD REVIEW',
-  subtitle: 'Analyze Your Grid & Jump Straight Back Into Play',
+  subtitle: 'Inspect Your Grid, Play by Touch or Keyboard & Restart Fast',
   base64Png: b64_6
 });
 renderSvgToPng(svg6, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-6-gameover-review.png'));

@@ -2,7 +2,7 @@
 
 **App Name:** Laya - Mindful Block Puzzle (लय)  
 **Package / Application ID:** `com.laya.snapgrid`  
-**Current Version:** `0.4.1` (`versionCode`: `4001`)  
+**Current Version:** `0.4.6` (`versionCode`: `4006`; preparing `0.5.0` hardening release)  
 **License:** Open Source (MIT)  
 **Monetization:** 100% Free • Zero Ads • No In-App Purchases • No Paywalls  
 
@@ -83,6 +83,7 @@ Personalize your puzzle board with curated palettes:
 - Material Clean Light
 - Cyber Neon Luminescence
 - Earthy Terracotta & Sage
+- Okabe-Ito Colorblind-Safe Palette
 Or create your own custom hex colors for every block shape category!
 
 • POST-GAME-OVER BOARD REVIEW:
@@ -104,19 +105,19 @@ Experience the rhythmic flow of dissolution. Download Laya Snapgrid and sharpen 
 
 ## 4. Graphic Assets Checklist
 
-All assets are pre-rendered in your repository at [`store-assets/`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/):
+All assets are pre-rendered in this directory ([`store-assets/`](./)):
 
 | Asset | File Location | Specifications | Required Stores |
 | :--- | :--- | :--- | :--- |
-| **High-Res App Icon** | [`store-assets/icon-512.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/icon-512.png) | $512 \times 512$ PNG, 32-bit | Google Play, Indus, Samsung, Amazon, itch.io |
-| **Vector Icon Source**| [`store-assets/icon-512.svg`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/icon-512.svg) | Scalable SVG | F-Droid, Press kits |
-| **Feature Graphic Banner**| [`store-assets/feature-graphic-1024x500.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/feature-graphic-1024x500.png) | $1024 \times 500$ PNG | Google Play, Indus, itch.io header |
-| **Screenshot 1** | [`store-assets/screenshots/screenshot-1-classic-puzzle.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/screenshots/screenshot-1-classic-puzzle.png) | $1080 \times 1920$ (9:16) | All Stores |
-| **Screenshot 2** | [`store-assets/screenshots/screenshot-2-cadence-combo.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/screenshots/screenshot-2-cadence-combo.png) | $1080 \times 1920$ (9:16) | All Stores |
-| **Screenshot 3** | [`store-assets/screenshots/screenshot-3-multigrid.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/screenshots/screenshot-3-multigrid.png) | $1080 \times 1920$ (9:16) | All Stores |
-| **Screenshot 4** | [`store-assets/screenshots/screenshot-4-indian-languages.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/screenshots/screenshot-4-indian-languages.png) | $1080 \times 1920$ (9:16) | All Stores (Highlight on Indus!) |
-| **Screenshot 5** | [`store-assets/screenshots/screenshot-5-themes-palettes.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/screenshots/screenshot-5-themes-palettes.png) | $1080 \times 1920$ (9:16) | All Stores |
-| **Screenshot 6** | [`store-assets/screenshots/screenshot-6-gameover-review.png`](file:///e:/Projects/SmallProjects/laya-snapgrid-offline-mobile-block-puzzle/store-assets/screenshots/screenshot-6-gameover-review.png) | $1080 \times 1920$ (9:16) | All Stores |
+| **High-Res App Icon** | [`./icon-512.png`](./icon-512.png) | $512 \times 512$ PNG, 32-bit | Google Play, Indus, Samsung, Amazon, itch.io |
+| **Vector Icon Source**| [`./icon-512.svg`](./icon-512.svg) | Scalable SVG | F-Droid, Press kits |
+| **Feature Graphic Banner**| [`./feature-graphic-1024x500.png`](./feature-graphic-1024x500.png) | $1024 \times 500$ PNG | Google Play, Indus, itch.io header |
+| **Screenshot 1** | [`./screenshots/screenshot-1-classic-puzzle.png`](./screenshots/screenshot-1-classic-puzzle.png) | $1080 \times 1920$ (9:16) | All Stores |
+| **Screenshot 2** | [`./screenshots/screenshot-2-cadence-combo.png`](./screenshots/screenshot-2-cadence-combo.png) | $1080 \times 1920$ (9:16) | All Stores |
+| **Screenshot 3** | [`./screenshots/screenshot-3-multigrid.png`](./screenshots/screenshot-3-multigrid.png) | $1080 \times 1920$ (9:16) | All Stores |
+| **Screenshot 4** | [`./screenshots/screenshot-4-indian-languages.png`](./screenshots/screenshot-4-indian-languages.png) | $1080 \times 1920$ (9:16) | All Stores (Highlight on Indus!) |
+| **Screenshot 5** | [`./screenshots/screenshot-5-themes-palettes.png`](./screenshots/screenshot-5-themes-palettes.png) | $1080 \times 1920$ (9:16) | All Stores |
+| **Screenshot 6** | [`./screenshots/screenshot-6-gameover-review.png`](./screenshots/screenshot-6-gameover-review.png) | $1080 \times 1920$ (9:16) | All Stores |
 
 ---
 
@@ -124,21 +125,21 @@ All assets are pre-rendered in your repository at [`store-assets/`](file:///e:/P
 
 ### 5.1 Indus Appstore (PhonePe)
 - **Portal:** [Indus Appstore Developer Console](https://developer.indusappstore.com/)
-- **Binary to Upload:** Upload `app-release.aab` or `app-release.apk`.
+- **Binary to Upload:** Upload `Laya-v0.4.6.aab` (`app-release.aab`) or `Laya-v0.4.6.apk` (`app-release.apk`).
 - **Primary Market:** India.
 - **Key Advantage:** Dedicated tabs for Indian languages. In the console, add localized descriptions in Hindi, Tamil, Telugu, and Kannada to gain prominent editorial featuring in regional app discovery!
 - **Permissions Declared:** Only `INTERNET` and `VIBRATE`. No sensitive permissions requested.
 
 ### 5.2 Samsung Galaxy Store
 - **Portal:** [Samsung Seller Portal](https://seller.samsungapps.com/)
-- **Binary to Upload:** Upload `app-release.apk`.
+- **Binary to Upload:** Upload `Laya-v0.4.6.apk` (`app-release.apk`).
 - **Target Category:** `Game` $\to$ `Puzzle`.
 - **Age Rating:** `4+` (General Audience).
 - **Supported Devices:** Select all Galaxy smartphones & tablets.
 
 ### 5.3 Amazon Appstore
 - **Portal:** [Amazon Developer Console](https://developer.amazon.com/)
-- **Binary to Upload:** Upload `app-release.apk`.
+- **Binary to Upload:** Upload `Laya-v0.4.6.apk` (`app-release.apk`).
 - **Device Support:** Check all Amazon Fire Tablets (Fire HD 8, Fire HD 10, Fire 7) and non-Amazon Android devices.
 - **Content Rating:** `All Ages` (Zero violence, zero adult content, zero advertisements).
 
@@ -146,16 +147,16 @@ All assets are pre-rendered in your repository at [`store-assets/`](file:///e:/P
 - **Portal:** [itch.io New Project](https://itch.io/game/new)
 - **Classification:** `Game`
 - **Kind of Project:** `HTML` (Playable in browser)
-- **Upload 1 (Web):** Upload `dist/` zipped as `laya-webapp-v0.4.1.zip`.
+- **Upload 1 (Web):** Upload `dist/` zipped as `laya-webapp-v0.4.6.zip`.
   - Check: *"This file will be played in the browser"*
   - Embed size: `480` × `850` (Orientation: Portrait)
   - Enable fullscreen button: Yes
-- **Upload 2 (Android):** Upload `app-release.apk`.
+- **Upload 2 (Android):** Upload `Laya-v0.4.6.apk` (`app-release.apk`).
   - Check: *"Downloadable"* with the **Android** platform icon.
 
 ### 5.5 Google Play Console
 - **Portal:** [Google Play Console](https://play.google.com/console)
-- **Binary to Upload:** `android/app/build/outputs/bundle/release/app-release.aab`
+- **Binary to Upload:** `android/app/build/outputs/bundle/release/app-release.aab` (or `Laya-v0.4.6.aab` from CI)
 - **Data Safety Form:** Select **"No"** to all data collection (zero analytics, zero tracking).
 - **Target Audience:** All ages (Everyone).
 
@@ -168,7 +169,7 @@ All assets are pre-rendered in your repository at [`store-assets/`](file:///e:/P
 ```markdown
 # Privacy Policy for Laya Snapgrid
 
-Last updated: October 18, 2026
+Last updated: December 5, 2026
 
 Laya Snapgrid ("the App") is developed as an open-source, ad-free, 100% offline game.
 
@@ -181,7 +182,7 @@ The App contains zero advertisements, zero tracking SDKs, and zero third-party t
 ### 3. Permissions
 The App requests only:
 - VIBRATE: To provide optional tactile haptic feedback during piece drops and line clears.
-- INTERNET: Used strictly by the web view wrapper to register the offline service worker cache. No network communication occurs during gameplay.
+- INTERNET: Used strictly by the WebView wrapper on platforms that require local asset serving. No network communication occurs during gameplay.
 
 ### 4. Contact
 For any questions regarding this Privacy Policy or the source code, please open an issue on GitHub:

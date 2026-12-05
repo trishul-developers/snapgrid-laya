@@ -16,7 +16,7 @@
 | `dist/index.html` | 25,477 B (24.88 KiB) | 25,477 B (24.88 KiB) | 25,477 B (24.88 KiB) | Unchanged |
 | `dist/sw.js` + `manifest.json` + `icon.svg` | 7,450 B (7.28 KiB) | 7,450 B (7.28 KiB) | 7,450 B (7.28 KiB) | Unchanged |
 | Total `dist/` Size (6 files) | **168,523 B (164.57 KiB)** | **162,031 B (158.23 KiB)** | **171,855 B (167.83 KiB)** | +9,824 B vs PR 1 (12 Vite modules bundled cleanly) |
-| `npm ci` | Broken / drifted (`bun.lock` + stale `package-lock.json`) | **Pass** locally (226 packages, 2–3s) | **Pass** | Regenerated locally; pending final local `git push` of `package-lock.json` |
+| `npm ci` | Broken / drifted (`bun.lock` + stale `package-lock.json`) | **Pass** locally (226 packages, 2–3s) | **Pass** | Clean `package-lock.json` committed and verified green in CI (`1b7eec6`) |
 | `npm run lint` | `tsc --noEmit` (did not lint JS) | **Pass** (0 errors, 12 `catch (e)` warnings) | **Pass** (0 errors, **0 warnings in `src/`, `scripts/`, `tests/`**; 1 pre-existing warning in `public/sw.js`) | All 11 `src/game.js` warnings eliminated |
 | `npm test` | Not configured | **Pass** (1 file, 3/3 smoke tests) | **Pass** (**5 files, 23/23 tests**) | Covers board rules, zero-alloc previews, weighted bag, ColorBag, scoring, tie-score, schema storage, undo cadence stripping, and quota retry |
 | `npm run build` | Coupled to `cap sync` + incompatible with Node 18 | **Pass** (293ms) | **Pass** (383ms) | Pure `vite build`; `cap:build` split out |
@@ -46,12 +46,12 @@ Measured with `node scripts/bench-engine.mjs` on Node `v18.20.4`:
 ## 4-Track Hardening Plan
 
 ### PR 1: Tooling, CI/CD & Repository Hygiene (`audit/1-tooling-ci-hygiene`)
-- [ ] Resolve lockfile drift: `bun.lock` removed on remote; clean deterministic `package-lock.json` regenerated and verified locally with strict `npm ci` (pending final local `git push` of 158 KB lockfile via `rm -rf node_modules package-lock.json && npm install && npm ci`).
+- [x] Resolve lockfile drift: `bun.lock` removed on remote; clean deterministic `package-lock.json` regenerated, committed in `1b7eec6`, and verified green under strict `npm ci` in GitHub Actions `Verify (Lint, Test & Build)` (14s).
 - [x] Remove unused Tailwind & AI Studio leftovers: remove `autoprefixer`, `tsx`, `tailwindcss`, `@tailwindcss/vite` from `package.json`; remove `@import "tailwindcss";` from `src/index.css` and restore `button, input, select, textarea { font-family: inherit; }`; delete `metadata.json` and `.env.example`; gate `hmr: false` and `watch: null` behind `process.env.DISABLE_HMR === 'true'` in `vite.config.ts`.
 - [x] Move build-only tools (`@capacitor/cli`, `vite`) from `dependencies` to `devDependencies` and align `vite` (`^6.4.6`) for Node 18 + Node 22 compatibility.
 - [x] Add Vitest (`vitest@^2.1.8`) and ESLint (`eslint@^9.39.5`, `@eslint/js`, `globals`) with `eslint.config.js` (including `ignores` for `dist/**`, `android/**`, `node_modules/**`) covering `src/**/*.js`, `public/sw.js`, `scripts/**/*.mjs`, and `tests/**/*.js`, plus `tests/smoke.test.js`.
 - [x] Split `cap sync` from `npm run build` (`build` = `vite build`, `cap:build` = `npm run build && npx cap sync android`) and make `clean` cross-platform using `node:fs`.
-- [ ] Harden `.github/workflows/package-and-release.yml` (verified locally and staged at `docs/ci/package-and-release.yml`; pending final local `git push` with `workflow` OAuth scope via `cp docs/ci/package-and-release.yml .github/workflows/package-and-release.yml`): add `pull_request` trigger (`main`, `release/**`), workflow `concurrency`, least-privilege `permissions` (`contents: read` top-level, `contents: write` only on `publish-release`), 40-char SHA-pinned GitHub Actions, `verify` job (`npm ci`, `lint`, `test`, `build`), strict `npm ci` + npm/Gradle caches, fail-fast `sdkmanager` (keeping `set +o pipefail` only around `yes | sdkmanager --licenses`), single-pass webapp zipping, single `cap sync` in Android job, and dynamic `generate_release_notes: true`.
+- [x] Harden `.github/workflows/package-and-release.yml` (applied from `docs/ci/package-and-release.yml` in commit `1b7eec6`, with GitHub Actions `Verify (Lint, Test & Build)` passing green in 14s): add `pull_request` trigger (`main`, `release/**`), workflow `concurrency`, least-privilege `permissions` (`contents: read` top-level, `contents: write` only on `publish-release`), 40-char SHA-pinned GitHub Actions, `verify` job (`npm ci`, `lint`, `test`, `build`), strict `npm ci` + npm/Gradle caches, fail-fast `sdkmanager` (keeping `set +o pipefail` only around `yes | sdkmanager --licenses`), single-pass webapp zipping, single `cap sync` in Android job, and dynamic `generate_release_notes: true`.
 - [x] Clean repository hygiene: update `.gitignore` (`temp-shots/`, `store-assets/temp_*.svg`, `.vscode/`, `.idea/`, `Thumbs.db`, `store-assets/*.zip`) and remove committed release ZIPs (`store-assets/laya-webapp-v0.4.1.zip`–`v0.4.6.zip`), rejected icon alternatives (`store-assets/icon-alternatives/*`), unreferenced `docs/screenshots/laya-snapgrid-v0.3.0.png`, and duplicate intermediate `store-assets/screenshots/*.svg` files.
 
 ### PR 2: Core Gameplay Engine, Reliability & Performance (`audit/2-engine-modular-perf`)
@@ -95,17 +95,12 @@ Measured with `node scripts/bench-engine.mjs` on Node `v18.20.4`:
 
 ## Final Hardening Summary (Post-PR 4)
 
-All four hardening tracks on `release/v0.5.0-hardening` are implemented and verified locally on Node `v18.20.4` / npm `9.2.0`:
+All four hardening tracks on `release/v0.5.0-hardening` are complete and verified both locally (Node `v18.20.4` / npm `9.2.0`) and on GitHub Actions (`Verify (Lint, Test & Build)` passing green in 14s on commit `1b7eec6`):
 
 | Verification Check | Result | Details |
 | --- | --- | --- |
 | `npm run lint` | **Pass** | **0 errors, 0 warnings** across `src/`, `public/sw.js`, `scripts/`, and `tests/` |
 | `npm test` | **Pass** | **7 test files, 35/35 tests passed** (`smoke`, `engine-board`, `engine-bag`, `engine-scoring`, `storage`, `i18n-a11y`, `pwa-security`) |
-| `npm run build` | **Pass** | 17 modules transformed cleanly in 423ms (`@capacitor/app` code-split into lazy chunks for native Capacitor only) |
+| `npm run build` | **Pass** | 17 modules transformed cleanly in 396ms (`@capacitor/app` code-split into lazy chunks for native Capacitor only) |
+| GitHub Actions `Verify` | **Pass** | Green in 14s on commit `1b7eec6` (`npm ci`, `npm run lint`, `npm test`, `npm run build`) |
 | Final `dist/` Bundle | **203,558 B (198.79 KiB)** | 9 files: `index.html` (28,180 B), `index-*.css` (30,462 B), `index-*.js` (123,905 B), lazy `@capacitor/app` chunks (8,675 B + 870 B), `sw.js` (5,394 B), `icon-maskable.svg` (2,749 B), `icon.svg` (2,617 B), `manifest.json` (706 B) |
-
-### Remaining Manual Local Sync Steps (Before Tagging `v0.5.0`)
-1. Copy the hardened staged workflow into place with a token that has GitHub `workflow` OAuth scope:
-   `cp docs/ci/package-and-release.yml .github/workflows/package-and-release.yml`
-2. Regenerate and commit a clean `package-lock.json` after merging `release/v0.5.0-hardening`:
-   `rm -rf node_modules package-lock.json && npm install && npm ci`

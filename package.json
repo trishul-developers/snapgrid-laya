@@ -16,6 +16,8 @@
     "test:watch": "vitest",
     "assets:icons": "node scripts/generate-launchers.mjs",
     "assets:screenshots": "node scripts/build-store-screenshots.mjs",
+    "phonepe:sync-metadata": "node scripts/sync-phonepe-metadata.mjs",
+    "phonepe:sync-metadata:dry": "node scripts/sync-phonepe-metadata.mjs --dry-run",
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
   },
   "dependencies": {

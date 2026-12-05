@@ -129,10 +129,15 @@ jobs:
 
       - name: Accept Android SDK Licenses & Prepare Build Tools
         run: |
+          SDKMANAGER="$(command -v sdkmanager || echo "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager")"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "Error: sdkmanager not found at '$SDKMANAGER'" >&2
+            exit 1
+          fi
           set +o pipefail
-          yes | sdkmanager --licenses
+          yes | "$SDKMANAGER" --licenses > /dev/null
           set -o pipefail
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install Dependencies
         run: npm ci

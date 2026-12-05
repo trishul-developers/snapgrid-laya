@@ -194,6 +194,17 @@ export const SCORING_CONFIG = {
             tshape: '#334155',
             zshape: '#1E293B'
           }
+        },
+        colorblind: {
+          name: 'Okabe-Ito (Colorblind)',
+          colors: {
+            dot: '#D55E00',
+            bar: '#0072B2',
+            square: '#F0E442',
+            corner: '#009E73',
+            tshape: '#CC79A7',
+            zshape: '#E69F00'
+          }
         }
       };
 
@@ -276,7 +287,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "Applying new board rules will start a fresh game. Discard current progress and apply?",
           discard_changes: "Discard Changes",
           unsaved_changes: "Unsaved Changes",
-          stats: "Stats"
+          stats: "Stats",
+          refill_mode: "Refill Mechanic",
+          easy_short: "Easy",
+          hard_short: "Hard",
+          colorblind_palette: "Okabe-Ito (Colorblind)"
         },
         hi: {
           app_name: "लय (Laya)",
@@ -353,7 +368,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "नए नियम लागू करने से नया खेल शुरू होगा। क्या वर्तमान प्रगति छोड़ें?",
           discard_changes: "परिवर्तन रद्द करें",
           unsaved_changes: "असंरक्षित बदलाव",
-          stats: "आंकड़े"
+          stats: "आंकड़े",
+          refill_mode: "रिफिल नियम",
+          easy_short: "सरल",
+          hard_short: "कठिन",
+          colorblind_palette: "ओकाबे-इतो (कलरब्लाइंड)"
         },
         kn: {
           app_name: "ಲಯ (Laya)",
@@ -430,13 +449,17 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "ಹೊಸ ನಿಯಮಗಳನ್ನು ಅನ್ವಯಿಸುವುದರಿಂದ ಹೊಸ ಆಟ ಪ್ರಾರಂಭವಾಗುತ್ತದೆ. ಪ್ರಸ್ತುತ ಆಟವನ್ನು ತ್ಯಜಿಸುವುದೇ?",
           discard_changes: "ಬದಲಾವಣೆ ರದ್ದುಮಾಡಿ",
           unsaved_changes: "ಉಳಿಸದ ಬದಲಾವಣೆಗಳು",
-          stats: "ಅಂಕಿಅಂಶಗಳು"
+          stats: "ಅಂಕಿಅಂಶಗಳು",
+          refill_mode: "ಮರುಭರ್ತಿ ವಿಧಾನ",
+          easy_short: "ಸುಲಭ",
+          hard_short: "ಕಠಿಣ",
+          colorblind_palette: "ಒಕಾಬೆ-ಇಟೊ (ವರ್ಣಾಂಧ)"
         },
         ta: {
           app_name: "லயம் (Laya)",
           score: "மதிப்பெண்",
           best_score: "சிறந்தது",
-          laya_meter: "லய மீட்டா்",
+          laya_meter: "லய மீட்டர்",
           combo: "காம்போ",
           laya_flow: "லய ஓட்டம்",
           easy_mode: "எளிது (உடனடி)",
@@ -501,11 +524,17 @@ export const SCORING_CONFIG = {
           appearance: "தோற்றம்",
           audio_feedback: "ஒலி & அதிர்வு",
           view_stats: "புள்ளிவிவரம் காண்க",
+          update_available: "புதிய பதிப்பு உள்ளது!",
+          refresh: "புதுப்பி",
           game_over_banner: "ஆட்டம் முடிந்தது • மீண்டும் விளையாட கீழே தட்டவும்",
           apply_restart_warning: "புதிய விதிகளைப் பயன்படுத்தினால் புதிய ஆட்டம் தொடங்கும். தற்போதைய நிலையை கைவிடவா?",
           discard_changes: "மாற்றங்களை நிராகரி",
           unsaved_changes: "சேமிக்கப்படாத மாற்றங்கள்",
-          stats: "புள்ளிவிவரம்"
+          stats: "புள்ளிவிவரம்",
+          refill_mode: "நிரப்பும் முறை",
+          easy_short: "எளிது",
+          hard_short: "கடினம்",
+          colorblind_palette: "ஒகாபே-இடோ (நிறக்குருடு)"
         },
         te: {
           app_name: "లయ (Laya)",
@@ -582,7 +611,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "కొత్త నియమాలను వర్తింపజేస్తే కొత్త ఆట ప్రారంభమవుతుంది. ప్రస్తుత ఆటను వదులుకోవాలా?",
           discard_changes: "మార్పులను తీసివేయి",
           unsaved_changes: "సేవ్ చేయని మార్పులు",
-          stats: "గణాంకాలు"
+          stats: "గణాంకాలు",
+          refill_mode: "రీఫిల్ విధానం",
+          easy_short: "సులభం",
+          hard_short: "కఠినం",
+          colorblind_palette: "ఒకాబె-ఇటో (కలర్‌బ్లైండ్)"
         },
         ml: {
           app_name: "ലയം (Laya)",
@@ -659,7 +692,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "പുതിയ നിയമങ്ങൾ പ്രയോഗിച്ചാൽ പുതിയ കളി ആരംഭിക്കും. നിലവിലെ കളി ഉപേക്ഷിക്കണമോ?",
           discard_changes: "മാറ്റങ്ങൾ ഒഴിവാക്കുക",
           unsaved_changes: "സേവ് ചെയ്യാത്ത മാറ്റങ്ങൾ",
-          stats: "സ്ഥിതിവിവരങ്ങൾ"
+          stats: "സ്ഥിതിവിവരങ്ങൾ",
+          refill_mode: "റീഫിൽ രീതി",
+          easy_short: "ലളിതം",
+          hard_short: "കഠിനം",
+          colorblind_palette: "ഒക്കാബെ-ഇറ്റോ (വർണ്ണാന്ധത)"
         },
         mr: {
           app_name: "लय (Laya)",
@@ -736,7 +773,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "नवीन नियम लागू केल्याने नवीन खेळ सुरू होईल. सध्याचा खेळ रद्द करायचा का?",
           discard_changes: "बदल रद्द करा",
           unsaved_changes: "अजतन केलेले बदल",
-          stats: "आकडेवारी"
+          stats: "आकडेवारी",
+          refill_mode: "रिफिल पद्धत",
+          easy_short: "सोपे",
+          hard_short: "कठीण",
+          colorblind_palette: "ओकाबे-इतो (रंगांध)"
         },
         bn: {
           app_name: "লয় (Laya)",
@@ -813,7 +854,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "নতুন নিয়ম প্রয়োগ করলে নতুন খেলা শুরু হবে। বর্তমান খেলা বাতিল করবেন?",
           discard_changes: "পরিবর্তন বাতিল করুন",
           unsaved_changes: "অসংরক্ষিত পরিবর্তন",
-          stats: "পরিসংখ্যান"
+          stats: "পরিসংখ্যান",
+          refill_mode: "রিফিল পদ্ধতি",
+          easy_short: "সহজ",
+          hard_short: "কঠিন",
+          colorblind_palette: "ওকাবে-ইতো (বর্ণান্ধ)"
         },
         gu: {
           app_name: "લય (Laya)",
@@ -890,7 +935,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "નવા નિયમો લાગુ કરવાથી નવી રમત શરૂ થશે. શું હાલની પ્રગતિ રદ કરવી છે?",
           discard_changes: "ફેરફારો રદ કરો",
           unsaved_changes: "અણસાચવેલા ફેરફારો",
-          stats: "આંકડા"
+          stats: "આંકડા",
+          refill_mode: "રિફિલ પદ્ધતિ",
+          easy_short: "સરળ",
+          hard_short: "કઠિન",
+          colorblind_palette: "ઓકાબે-ઇતો (કલરબ્લાઇન્ડ)"
         },
         pa: {
           app_name: "ਲਯ (Laya)",
@@ -967,7 +1016,11 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "ਨਵੇਂ ਨਿਯਮ ਲਾਗੂ ਕਰਨ ਨਾਲ ਨਵੀਂ ਖੇਡ ਸ਼ੁਰੂ ਹੋਵੇਗੀ। ਕੀ ਮੌਜੂਦਾ ਖੇਡ ਰੱਦ ਕਰਨੀ ਹੈ?",
           discard_changes: "ਤਬਦੀਲੀਆਂ ਰੱਦ ਕਰੋ",
           unsaved_changes: "ਨਾ-ਸੰਭਾਲੀਆਂ ਤਬਦੀਲੀਆਂ",
-          stats: "ਅੰਕੜੇ"
+          stats: "ਅੰਕੜੇ",
+          refill_mode: "ਰੀਫਿਲ ਵਿਧੀ",
+          easy_short: "ਸੌਖਾ",
+          hard_short: "ਔਖਾ",
+          colorblind_palette: "ਓਕਾਬੇ-ਇਤੋ (ਰੰਗ-ਅੰਨ੍ਹਾ)"
         },
         sa: {
           app_name: "लयः (Laya)",
@@ -1044,6 +1097,10 @@ export const SCORING_CONFIG = {
           apply_restart_warning: "नूतननियमानां प्रयोगेण नूतनाक्रीडा प्रारप्स्यते। वर्तमाना स्थितिः त्याज्या किम्?",
           discard_changes: "परिवर्तनानि त्यजतु",
           unsaved_changes: "असंरक्षिताः विकाराः",
-          stats: "विवरणम्"
+          stats: "विवरणम्",
+          refill_mode: "पूरणविधिः",
+          easy_short: "सरलम्",
+          hard_short: "कठिनम्",
+          colorblind_palette: "ओकाबे-इतो (वर्णसुगमः)"
         }
       };

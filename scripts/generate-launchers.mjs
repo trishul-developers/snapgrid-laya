@@ -1,9 +1,50 @@
-import fs from 'fs';
-import path from 'path';
-import { execFileSync } from 'child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+function resolveChromeBinary() {
+  if (process.env.CHROME_PATH) {
+    if (fs.existsSync(process.env.CHROME_PATH)) {
+      return process.env.CHROME_PATH;
+    }
+    throw new Error(`CHROME_PATH does not exist: ${process.env.CHROME_PATH}`);
+  }
+
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+        ]
+      : process.platform === 'darwin'
+        ? [
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+            '/Applications/Chromium.app/Contents/MacOS/Chromium',
+          ]
+        : [
+            '/usr/bin/google-chrome',
+            '/usr/bin/google-chrome-stable',
+            '/usr/bin/chromium',
+            '/usr/bin/chromium-browser',
+            '/snap/bin/chromium',
+          ];
+
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error(
+    'Unable to locate Chrome/Chromium executable. Set CHROME_PATH environment variable.'
+  );
+}
 
 const baseDir = path.resolve('.');
-const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const chrome = resolveChromeBinary();
 
 const densities = [
   { name: 'mdpi', size: 48, fgSize: 108 },
@@ -14,8 +55,6 @@ const densities = [
 ];
 
 const svgStandard = path.join(baseDir, 'store-assets', 'icon-512.svg');
-const svgRound = path.join(baseDir, 'store-assets', 'temp_ic_launcher_round.svg');
-const svgFg = path.join(baseDir, 'store-assets', 'temp_ic_launcher_foreground.svg');
 
 const roundContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
@@ -127,41 +166,56 @@ const fgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432"
   </g>
 </svg>`;
 
-fs.writeFileSync(svgRound, roundContent, 'utf8');
-fs.writeFileSync(svgFg, fgContent, 'utf8');
-
 function render(svgPath, outPath, width, height) {
-  const fileUrl = 'file:///' + svgPath.replace(/\\/g, '/');
+  const fileUrl = pathToFileURL(svgPath).href;
   execFileSync(chrome, [
     '--headless=new',
     `--screenshot=${outPath}`,
     `--window-size=${width},${height}`,
     '--default-background-color=00000000',
-    fileUrl
+    fileUrl,
   ]);
 }
 
-for (const d of densities) {
-  const targetDir = path.join(baseDir, 'android', 'app', 'src', 'main', 'res', `mipmap-${d.name}`);
-  if (!fs.existsSync(targetDir)) {
-    fs.mkdirSync(targetDir, { recursive: true });
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'laya-launchers-'));
+try {
+  const svgRound = path.join(tempDir, 'ic_launcher_round.svg');
+  const svgFg = path.join(tempDir, 'ic_launcher_foreground.svg');
+  fs.writeFileSync(svgRound, roundContent, 'utf8');
+  fs.writeFileSync(svgFg, fgContent, 'utf8');
+
+  for (const d of densities) {
+    const targetDir = path.join(
+      baseDir,
+      'android',
+      'app',
+      'src',
+      'main',
+      'res',
+      `mipmap-${d.name}`
+    );
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
+    }
+
+    // 1. ic_launcher.png
+    const outStd = path.join(targetDir, 'ic_launcher.png');
+    render(svgStandard, outStd, d.size, d.size);
+
+    // 2. ic_launcher_round.png
+    const outRound = path.join(targetDir, 'ic_launcher_round.png');
+    render(svgRound, outRound, d.size, d.size);
+
+    // 3. ic_launcher_foreground.png
+    const outFg = path.join(targetDir, 'ic_launcher_foreground.png');
+    render(svgFg, outFg, d.fgSize, d.fgSize);
+
+    console.log(
+      `Generated mipmap-${d.name}: std=${d.size}x${d.size}, round=${d.size}x${d.size}, fg=${d.fgSize}x${d.fgSize}`
+    );
   }
 
-  // 1. ic_launcher.png
-  const outStd = path.join(targetDir, 'ic_launcher.png');
-  render(svgStandard, outStd, d.size, d.size);
-
-  // 2. ic_launcher_round.png
-  const outRound = path.join(targetDir, 'ic_launcher_round.png');
-  render(svgRound, outRound, d.size, d.size);
-
-  // 3. ic_launcher_foreground.png
-  const outFg = path.join(targetDir, 'ic_launcher_foreground.png');
-  render(svgFg, outFg, d.fgSize, d.fgSize);
-
-  console.log(`Generated mipmap-${d.name}: std=${d.size}x${d.size}, round=${d.size}x${d.size}, fg=${d.fgSize}x${d.fgSize}`);
+  console.log('All Android launcher mipmaps successfully updated!');
+} finally {
+  fs.rmSync(tempDir, { recursive: true, force: true });
 }
-
-fs.unlinkSync(svgRound);
-fs.unlinkSync(svgFg);
-console.log('All Android launcher mipmaps successfully updated!');

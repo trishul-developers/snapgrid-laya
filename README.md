@@ -3,7 +3,9 @@
   <h1>Laya Snapgrid</h1>
   <p>An offline, mindful block puzzle for the web and Android.</p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.3.2-0ea5e9" alt="Version 0.3.2" />
+    <a href="https://github.com/trishul-developers/snapgrid-laya/releases/latest">
+      <img src="https://img.shields.io/github/v/release/trishul-developers/snapgrid-laya?color=0ea5e9&label=release" alt="Latest Release" />
+    </a>
     <img src="https://img.shields.io/badge/license-MIT-10b981" alt="MIT License" />
     <img src="https://img.shields.io/badge/languages-11-8b5cf6" alt="11 languages" />
   </p>
@@ -17,13 +19,12 @@
 
 ## Features
 
-- Offline-first gameplay with installable web app and Android builds.
-- 8×8, 10×10, and 12×12 boards; Easy and Hard modes.
-- 48 piece orientations, including two-step, three-step, and diagonal
-  staircases.
-- 11 Indian languages, synthesized sound, haptics, and selectable palettes.
-- One-move undo in Easy mode.
-- Local high-score leaderboard.
+- **100% offline & ad-free:** Installable PWA (strict offline CSP, maskable icon, user-controlled Service Worker updates) and Capacitor Android builds (`targetSdkVersion = 36`, R8 shrinking, edge-to-edge system bars, Android 12+ splash screen).
+- **Adaptive boards & modes:** 8×8, 10×10, and 12×12 grids; Easy (instant refill + one-move undo) and Hard (batch refill) modes; 3-slot or 4-slot piece tray.
+- **Balanced polyomino catalog:** 48 piece orientations with weighted anti-lockout spawning, decoupled `ColorBag` color distribution, and Laya Cadence speed-flow multipliers.
+- **Accessibility & keyboard play:** Full keyboard controls (`1`–`4` to select a piece, Arrow keys to move, `Enter`/`Space` to place, `Escape` to cancel/dismiss), `inert` focus-trapped dialogs, `prefers-reduced-motion` support, WCAG AA contrast across AMOLED Dark and Material Light themes, ARIA live announcements, and an Okabe-Ito colorblind-safe palette.
+- **11 Indian languages (offline):** English, Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Punjabi, and Sanskrit with `<html lang>` sync, `Intl.NumberFormat`/`Intl.DateTimeFormat` formatting, and Indic script typography (`letter-spacing: 0`, `line-height: 1.48`).
+- **Audio, haptics & local leaderboard:** Web Audio API synthesized chimes with background suspension, optional haptic vibration, and schema-validated local persistence.
 
 ## Architecture
 
@@ -32,28 +33,45 @@ flowchart LR
   HTML[index.html] --> Main[src/main.js]
   Main --> CSS[src/index.css]
   Main --> Game[src/game.js]
+  Game --> Board[src/engine/board.js]
+  Game --> Bag[src/engine/bag.js]
+  Game --> Scoring[src/engine/scoring.js]
+  Game --> Storage[src/storage.js]
+  Game --> Audio[src/audio.js]
+  Game --> Particles[src/particles.js]
   Game --> Data[src/game-data.js]
-  Game --> Browser[DOM and local storage]
   Game --> PWA[public/sw.js]
   Android[Capacitor Android] --> HTML
 ```
 
-The HTML file is the page shell. The JavaScript entry imports the stylesheet
-and game engine; game definitions, spawn weights, scoring values, translations,
-and palettes are kept in `src/game-data.js`.
+- `index.html` is the page shell with an offline Content Security Policy and semantic dialog/ARIA landmarks.
+- `src/engine/board.js`, `src/engine/bag.js`, and `src/engine/scoring.js` contain pure, unit-tested game logic (zero-allocation preview line detection, precomputed cumulative weighted piece draws, `ColorBag`, combo/cadence scoring).
+- `src/storage.js` handles schema-versioned (`SCHEMA_VERSION = 1`) `localStorage` persistence with corrupted-payload recovery and `QuotaExceededError` retry.
+- `src/audio.js` and `src/particles.js` manage Web Audio scheduling and `dt`-normalized particle bursts (respecting `prefers-reduced-motion`).
+- `src/game-data.js` holds piece definitions, spawn weights, scoring config, curated palettes, and all 11 translation dictionaries.
+- `src/game.js` orchestrates Pointer Events drag-and-drop, keyboard play, UI modals, Service Worker updates (skipped inside native Capacitor), and `@capacitor/app` hardware back-button handling.
 
 ## Development
 
-**Requirements:** Node.js and npm.
+**Requirements:** Node.js (18+ or 22 LTS) and npm.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Create a production web build with `npm run build`; Vite writes it to `dist/`.
-Run `npm run lint` for the TypeScript check. Android packaging is available
-through `npm run cap:build`.
+### Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Vite dev server on port `3000` |
+| `npm run lint` | Run ESLint across `src/`, `public/sw.js`, `scripts/`, and `tests/` |
+| `npm test` | Run Vitest unit & security test suite |
+| `npm run build` | Build production web assets into `dist/` |
+| `npm run cap:build` | Build web assets and sync into `android/` |
+| `node scripts/bench-engine.mjs` | Run engine micro-benchmarks (preview lines, weighted draw, particle swap-and-pop) |
+| `npm run assets:icons` | Regenerate Android launcher mipmaps via headless Chrome (`CHROME_PATH` optional) |
+| `npm run assets:screenshots` | Regenerate store marketing screenshots from `dist/` via headless Chrome |
 
 ## Tuning gameplay
 
@@ -66,18 +84,18 @@ Current per-orientation weights (each orientation of a group uses the listed wei
 
 | Piece group | Weight per orientation |
 | --- | ---: |
-| 1×1 dot, 1×2 bars, 2×2 squares, and small 2×2 corners | 2 |
-| 1×3 bars | 1.5 |
-| 1×4 bars, 3×3 squares, and five-cell cross | 1 |
-| L/J pieces | 0.75 |
-| 1×5 bars, large 3×3 corners, T/Z/S pieces, and diagonal stairs | 0.5 |
-| Four- and six-tile orthogonal staircases | 0 (disabled) |
-
-The alternate two-step diagonal staircase uses the two-tile patterns `X./.X`
-and `.X/X.`; each currently has weight `0.5`. The three-step diagonal pieces
-are `X../.X./..X` and `..X/.X./X..`, also with weight `0.5` each. The older
-orthogonal staircase definitions remain in the catalog, with their spawn
-weights at `0`.
+| 1×1 dot (`dot_1`) | 2.6 |
+| 2×2 square (`sq_2x2`) | 2.2 |
+| 1×2 / 2×1 bars (`bar_h2`, `bar_v2`) | 2.0 |
+| 1×3 / 3×1 bars (`bar_h3`, `bar_v3`) | 1.7 |
+| 1×4 / 4×1 bars (`bar_h4`, `bar_v4`) | 1.0 |
+| Small 2×2 corners (`corner_sm_1`–`4`) | 0.9 |
+| L/J tetrominoes, T-shapes, and Z/S pieces | 0.55 |
+| 1×5 / 5×1 bars (`bar_h5`, `bar_v5`) | 0.5 |
+| 3×3 square (`sq_3x3`) | 0.4 |
+| Large 3×3 corners, five-cell cross (`plus_5`), and two-tile diagonal stairs (`X./.X`, `.X/X.`) | 0.35 |
+| Three-tile diagonal stairs (`X../.X./..X`, `..X/.X./X..`) | 0.25 |
+| Four- and six-tile orthogonal staircases (`stair_2_*`, `stair_3_*`) | 0 (disabled) |
 
 Edit `SCORING_CONFIG` in the same file to adjust the score multiplier, points
 per tile, cadence bonus and maximum, line-clear base scores, and points for

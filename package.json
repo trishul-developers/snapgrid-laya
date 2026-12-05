@@ -6,26 +6,31 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build && cap sync",
+    "build": "vite build",
     "build:webapp": "vite build",
-    "cap:sync": "cap sync",
-    "cap:build": "npm run build && cap sync",
+    "cap:sync": "npx cap sync",
+    "cap:build": "npm run build && npx cap sync android",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "eslint src public/sw.js scripts tests",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "assets:icons": "node scripts/generate-launchers.mjs",
+    "assets:screenshots": "node scripts/build-store-screenshots.mjs",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",
-    "@capacitor/cli": "^8.5.3",
-    "@capacitor/core": "^8.5.3",
-    "@tailwindcss/vite": "^4.3.3",
-    "vite": "^8.3.0"
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.5.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.5.3",
+    "@eslint/js": "^9.39.5",
     "@types/node": "^22.14.0",
-    "autoprefixer": "^10.4.21",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6",
+    "vitest": "^2.1.8"
   }
 }

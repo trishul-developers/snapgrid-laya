@@ -1,11 +1,55 @@
-import fs from 'fs';
-import path from 'path';
-import { execFileSync } from 'child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+function resolveChromeBinary() {
+  if (process.env.CHROME_PATH) {
+    if (fs.existsSync(process.env.CHROME_PATH)) {
+      return process.env.CHROME_PATH;
+    }
+    throw new Error(`CHROME_PATH does not exist: ${process.env.CHROME_PATH}`);
+  }
+
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+        ]
+      : process.platform === 'darwin'
+        ? [
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+            '/Applications/Chromium.app/Contents/MacOS/Chromium',
+          ]
+        : [
+            '/usr/bin/google-chrome',
+            '/usr/bin/google-chrome-stable',
+            '/usr/bin/chromium',
+            '/usr/bin/chromium-browser',
+            '/snap/bin/chromium',
+          ];
+
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error(
+    'Unable to locate Chrome/Chromium executable. Set CHROME_PATH environment variable.'
+  );
+}
 
 const baseDir = path.resolve('.');
-const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const { version: appVersion } = JSON.parse(
+  fs.readFileSync(path.join(baseDir, 'package.json'), 'utf8')
+);
+const chrome = resolveChromeBinary();
 const distAssetsDir = path.join(baseDir, 'dist', 'assets');
-const cssFile = fs.readdirSync(distAssetsDir).find(f => f.endsWith('.css'));
+const cssFile = fs.readdirSync(distAssetsDir).find((f) => f.endsWith('.css'));
 const cssContent = fs.readFileSync(path.join(distAssetsDir, cssFile), 'utf8');
 
 // Helper to create an HTML page for inner screen capture (at 776x1396)
@@ -220,7 +264,7 @@ function generateInnerHtml({
         <div class="brand-title">
           <span class="laya-brand">LAYA</span>
           <span class="snapgrid-pill">SNAPGRID</span>
-          <span class="version-badge">v0.4.1</span>
+          <span class="version-badge">v${appVersion}</span>
           <span class="m3-tag">${gridSize}x${gridSize}</span>
         </div>
         <div class="mode-subtext">
@@ -385,10 +429,9 @@ function makePiece(matrix, colorVar, tileSize = 24) {
   return `<div class="tray-piece" style="display: grid; grid-template-columns: repeat(${cols}, ${tileSize}px); grid-template-rows: repeat(${rows}, ${tileSize}px); gap: 4px;">${tiles}</div>`;
 }
 
-console.log('Building real in-game screenshots (1, 2, 3, 5, 6)...');
+console.log(`Building real in-game screenshots for v${appVersion} (1, 2, 3, 5, 6)...`);
 
-const tempDir = path.join(baseDir, 'temp-shots');
-if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'laya-screenshots-'));
 
 function renderScreenToPng(htmlStr, outPng) {
   const tmpHtml = path.join(tempDir, `temp-${Date.now()}.html`);
@@ -399,22 +442,26 @@ function renderScreenToPng(htmlStr, outPng) {
     '--window-size=776,1396',
     '--hide-scrollbars',
     '--default-background-color=090D16',
-    'file:///' + tmpHtml.replace(/\\/g, '/')
+    pathToFileURL(tmpHtml).href,
   ]);
   fs.unlinkSync(tmpHtml);
 }
 
-function renderSvgToPng(svgStr, outSvg, outPng) {
-  fs.writeFileSync(outSvg, svgStr, 'utf8');
+function renderSvgToPng(svgStr, outPng) {
+  const tmpSvg = path.join(tempDir, `marketing-${Date.now()}.svg`);
+  fs.writeFileSync(tmpSvg, svgStr, 'utf8');
   execFileSync(chrome, [
     '--headless=new',
     `--screenshot=${outPng}`,
     '--window-size=1080,1920',
     '--hide-scrollbars',
     '--default-background-color=00000000',
-    'file:///' + outSvg.replace(/\\/g, '/')
+    pathToFileURL(tmpSvg).href,
   ]);
+  fs.unlinkSync(tmpSvg);
 }
+
+try {
 
 // ==========================================
 // SCREENSHOT 1: Classic Puzzle (10x10)
@@ -462,11 +509,7 @@ const svg1 = generateMarketingSvg({
   subtitle: 'Relaxing Sanskrit "Laya" Dissolution & Tactile Grid',
   base64Png: b64_1
 });
-renderSvgToPng(
-  svg1,
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-1-classic-puzzle.svg'),
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-1-classic-puzzle.png')
-);
+renderSvgToPng(svg1, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-1-classic-puzzle.png'));
 console.log('✓ Screenshot 1 complete.');
 
 // ==========================================
@@ -521,11 +564,7 @@ const svg2 = generateMarketingSvg({
   subtitle: 'Keep Placed Blocks Flowing to Multi-Score',
   base64Png: b64_2
 });
-renderSvgToPng(
-  svg2,
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-2-cadence-combo.svg'),
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-2-cadence-combo.png')
-);
+renderSvgToPng(svg2, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-2-cadence-combo.png'));
 console.log('✓ Screenshot 2 complete.');
 
 // ==========================================
@@ -571,11 +610,7 @@ const svg3 = generateMarketingSvg({
   subtitle: 'Switch Between Compact Quick Play & Grand Masters',
   base64Png: b64_3
 });
-renderSvgToPng(
-  svg3,
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-3-multigrid.svg'),
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-3-multigrid.png')
-);
+renderSvgToPng(svg3, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-3-multigrid.png'));
 console.log('✓ Screenshot 3 complete.');
 
 // ==========================================
@@ -622,11 +657,7 @@ const svg5 = generateMarketingSvg({
   subtitle: 'Cyber Neon, Earthy Terracotta & Pastel Palettes',
   base64Png: b64_5
 });
-renderSvgToPng(
-  svg5,
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-5-themes-palettes.svg'),
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-5-themes-palettes.png')
-);
+renderSvgToPng(svg5, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-5-themes-palettes.png'));
 console.log('✓ Screenshot 5 complete.');
 
 // ==========================================
@@ -690,12 +721,10 @@ const svg6 = generateMarketingSvg({
   subtitle: 'Analyze Your Grid & Jump Straight Back Into Play',
   base64Png: b64_6
 });
-renderSvgToPng(
-  svg6,
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-6-gameover-review.svg'),
-  path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-6-gameover-review.png')
-);
+renderSvgToPng(svg6, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-6-gameover-review.png'));
 console.log('✓ Screenshot 6 complete.');
 
-fs.rmSync(tempDir, { recursive: true, force: true });
 console.log('🎉 All in-game screenshots rendered and saved successfully!');
+} finally {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+}

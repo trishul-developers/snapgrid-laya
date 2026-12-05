@@ -14,7 +14,27 @@ def appVersionCode = versionParts[0] * 1000000 + versionParts[1] * 1000 + versio
 def keystorePropertiesFile = rootProject.file("keystore.properties")
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    keystorePropertiesFile.withInputStream { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+
+def releaseStoreFilePath = System.getenv("ANDROID_STORE_FILE") ?: keystoreProperties['RELEASE_STORE_FILE']
+def releaseStorePassword = System.getenv("ANDROID_STORE_PASSWORD") ?: keystoreProperties['RELEASE_STORE_PASSWORD']
+def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: keystoreProperties['RELEASE_KEY_ALIAS']
+def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: keystoreProperties['RELEASE_KEY_PASSWORD']
+def hasReleaseSigningConfig = [releaseStoreFilePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it != null && !it.toString().trim().isEmpty() }
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def isReleaseTaskRequested = taskGraph.allTasks.any { task ->
+        task.name == 'assembleRelease' || task.name == 'bundleRelease'
+    }
+    if (isReleaseTaskRequested && !hasReleaseSigningConfig) {
+        throw new GradleException(
+            "Release build requires signing credentials via android/keystore.properties or " +
+            "ANDROID_STORE_FILE, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+        )
+    }
 }
 
 android {
@@ -36,15 +56,12 @@ android {
 
     signingConfigs {
         release {
-            if (keystorePropertiesFile.exists()) {
-                def storeFilePath = keystoreProperties['RELEASE_STORE_FILE']
-                def resolvedStoreFile = rootProject.file(storeFilePath).exists() ? rootProject.file(storeFilePath) : file(storeFilePath)
+            if (hasReleaseSigningConfig) {
+                def resolvedStoreFile = rootProject.file(releaseStoreFilePath).exists() ? rootProject.file(releaseStoreFilePath) : file(releaseStoreFilePath)
                 storeFile resolvedStoreFile
-                storePassword keystoreProperties['RELEASE_STORE_PASSWORD']
-                keyAlias keystoreProperties['RELEASE_KEY_ALIAS']
-                keyPassword keystoreProperties['RELEASE_KEY_PASSWORD']
-                v1SigningEnabled true
-                v2SigningEnabled true
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
@@ -52,8 +69,9 @@ android {
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
@@ -77,12 +95,3 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
-
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}

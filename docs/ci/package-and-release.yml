@@ -1,0 +1,323 @@
+name: Package & Release (Android APK/AAB & WebApp)
+
+on:
+  pull_request:
+    branches: [main, 'release/**']
+  push:
+    branches: [main, master]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Publish a GitHub Release with artifacts'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # =========================================================================
+  # JOB 0: Verify (Lint, Test & Production Build)
+  # =========================================================================
+  verify:
+    name: Verify (Lint, Test & Build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run Tests
+        run: npm test
+
+      - name: Build Production WebApp
+        run: npm run build
+
+  # =========================================================================
+  # JOB 1: Build Web App & PWA Package
+  # =========================================================================
+  build-webapp:
+    name: Build WebApp Package
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Read App Version
+        id: app_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Web Application
+        run: npm run build
+
+      - name: Package WebApp Distribution (ZIP)
+        env:
+          VERSION: ${{ steps.app_version.outputs.version }}
+        run: |
+          mkdir -p release-artifacts
+          (cd dist && zip -r "../release-artifacts/laya-webapp-v${VERSION}.zip" .)
+          cp "release-artifacts/laya-webapp-v${VERSION}.zip" "release-artifacts/laya-webapp.zip"
+
+      - name: Upload WebApp Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: webapp
+          path: release-artifacts/laya-webapp*.zip
+          retention-days: 30
+
+  # =========================================================================
+  # JOB 2: Build Android APK & Play Store AAB
+  # =========================================================================
+  build-android-apk:
+    name: Package Android APK & AAB
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Read App Version
+        id: app_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Java JDK 21
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: 'temurin'
+          java-version: 21
+          cache: 'gradle'
+
+      - name: Accept Android SDK Licenses & Prepare Build Tools
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses
+          set -o pipefail
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Web Production Assets
+        run: npm run build
+
+      - name: Setup / Sync Capacitor Android Project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Prepare Android Signing Configuration
+        id: signing
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          CREATE_RELEASE: ${{ inputs.create_release }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ] && [ -n "$ANDROID_STORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/laya-release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured."
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]] || [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$CREATE_RELEASE" == "true" ]]; then
+            echo "Error: Release build ('${GITHUB_EVENT_NAME}' / '${GITHUB_REF}') requires ANDROID_KEYSTORE_B64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD secrets." >&2
+            exit 1
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets not configured on non-release build; falling back to debug APK build."
+          fi
+
+      - name: Build Signed Android Release APK & AAB
+        if: steps.signing.outputs.signed == 'true'
+        working-directory: android
+        env:
+          ANDROID_STORE_FILE: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Build Android Debug APK (Non-Tag Fallback)
+        if: steps.signing.outputs.signed != 'true'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Cleanup Decoded Keystore
+        if: always() && steps.signing.outputs.keystore_path != ''
+        env:
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+        run: rm -f "$KEYSTORE_PATH"
+
+      - name: Prepare Android Release Artifacts
+        env:
+          VERSION: ${{ steps.app_version.outputs.version }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          mkdir -p release-artifacts
+          if [ "$SIGNED" = "true" ]; then
+            APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+            AAB_PATH=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+            if [ ! -f "$APK_PATH" ] || [ ! -f "$AAB_PATH" ]; then
+              echo "Error: Signed release APK or AAB not found!" >&2
+              exit 1
+            fi
+            cp "$APK_PATH" "release-artifacts/Laya-v${VERSION}.apk"
+            cp "$APK_PATH" "release-artifacts/Laya.apk"
+            cp "$AAB_PATH" "release-artifacts/Laya-v${VERSION}.aab"
+          else
+            APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+            if [ ! -f "$APK_PATH" ]; then
+              echo "Error: Debug APK not found in outputs directory!" >&2
+              exit 1
+            fi
+            cp "$APK_PATH" "release-artifacts/Laya-v${VERSION}.apk"
+            cp "$APK_PATH" "release-artifacts/Laya.apk"
+          fi
+
+      - name: Upload Android Artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-apk
+          path: |
+            release-artifacts/Laya*.apk
+            release-artifacts/Laya*.aab
+          retention-days: 30
+
+  # =========================================================================
+  # JOB 3: Publish Release to GitHub
+  # =========================================================================
+  publish-release:
+    name: Publish Release on GitHub
+    needs: [build-webapp, build-android-apk]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.create_release == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+
+      - name: Read App Version
+        id: app_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Download WebApp Artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: webapp
+          path: release-files
+
+      - name: Download Android Artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-apk
+          path: release-files
+
+      - name: Generate SHA-256 Checksums
+        run: |
+          (cd release-files && sha256sum * > SHA256SUMS.txt)
+          cat release-files/SHA256SUMS.txt
+
+      - name: Determine Release Tag
+        id: release_info
+        env:
+          VERSION: ${{ steps.app_version.outputs.version }}
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "$REF" == refs/tags/* ]]; then
+            TAG_NAME="${REF#refs/tags/}"
+            if [[ "$TAG_NAME" != "v${VERSION}" ]]; then
+              echo "Tag '$TAG_NAME' must match package.json version 'v${VERSION}'." >&2
+              exit 1
+            fi
+          else
+            TAG_NAME="v${VERSION}"
+          fi
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Create or Update GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ${{ steps.release_info.outputs.tag_name }}
+          name: "Laya (Snapgrid) ${{ steps.release_info.outputs.tag_name }} - Offline Mindful Block Puzzle"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            release-files/Laya-v${{ steps.app_version.outputs.version }}.apk
+            release-files/Laya.apk
+            release-files/Laya-v${{ steps.app_version.outputs.version }}.aab
+            release-files/laya-webapp-v${{ steps.app_version.outputs.version }}.zip
+            release-files/laya-webapp.zip
+            release-files/SHA256SUMS.txt
+          body: |
+            ## Laya - Snapgrid (${{ steps.release_info.outputs.tag_name }})
+
+            *Laya* (लय: Rhythm / Dissolution) is a 100% offline, ad-free mobile & web block puzzle game with 11 Indian localizations.
+
+            ### Downloads
+            * **Android APK (`.apk`):** Download [Laya.apk](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/Laya.apk) (permanent direct link) or `Laya-v${{ steps.app_version.outputs.version }}.apk` directly to your Android device and install.
+            * **Google Play Bundle (`.aab`):** `Laya-v${{ steps.app_version.outputs.version }}.aab` (signed Play Store release bundle when signing secrets are configured).
+            * **Offline WebApp Bundle (`.zip`):** Download [laya-webapp.zip](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/laya-webapp.zip) (permanent direct link) or `laya-webapp-v${{ steps.app_version.outputs.version }}.zip` to host on any static web server or run locally in any browser.
+            * **Verification:** Check file integrity against `SHA256SUMS.txt`.
+
+            Licensed under the MIT License.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

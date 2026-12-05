@@ -10,7 +10,7 @@
   <meta property="og:description" content="A mindful, production-grade, 100% offline, ad-free Material 3 block puzzle game with Sanskrit Laya dissolution mechanics and multi-language Indian localization." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#090D16" id="meta-theme-color" />
+  <meta name="theme-color" content="#0B1220" id="meta-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -69,7 +69,13 @@
           <span class="badge speed-badge" id="speed-badge">⚡ Laya Flow x1</span>
         </div>
         <div class="score-block best-score-block">
-          <span class="score-label" data-i18n="best_score">Best</span>
+          <span class="best-label-row">
+            <svg class="best-trophy-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34"></path>
+              <path d="M6 4h12v7a6 6 0 0 1-12 0V4z"></path>
+            </svg>
+            <span class="score-label" data-i18n="best_score">Best</span>
+          </span>
           <span class="best-score-number" id="best-score">0</span>
         </div>
       </div>
@@ -180,6 +186,7 @@
           <span class="score-label" data-i18n="final_score">Final Score</span>
           <span class="score-val" id="go-score">0</span>
           <span class="record-pill" id="go-new-record" style="display: none;" data-i18n="new_record">🏆 NEW RECORD!</span>
+          <span class="delta-pill" id="go-delta-pill" hidden></span>
         </div>
         <div class="stats-summary-grid">
           <div class="stat-box">

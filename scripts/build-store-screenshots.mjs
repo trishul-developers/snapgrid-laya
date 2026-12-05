@@ -1,8 +1,115 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
+
+const execFileAsync = promisify(execFile);
+
+const SCHEMA_VERSION = 1;
+const CAPTURE_WIDTH = 412;
+const CAPTURE_HEIGHT = 860;
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+const CHAR_TO_COLOR_KEY = {
+  D: 'dot',
+  B: 'bar',
+  S: 'square',
+  C: 'corner',
+  T: 'tshape',
+  Z: 'zshape',
+};
+
+const PIECES = {
+  dot_1: { id: 'dot_1', name: '1x1 Dot', category: 'dot', matrix: [[1]] },
+  bar_h2: { id: 'bar_h2', name: '1x2 Bar', category: 'bar', matrix: [[1, 1]] },
+  bar_h3: { id: 'bar_h3', name: '1x3 Bar', category: 'bar', matrix: [[1, 1, 1]] },
+  bar_h4: { id: 'bar_h4', name: '1x4 Bar', category: 'bar', matrix: [[1, 1, 1, 1]] },
+  bar_v3: { id: 'bar_v3', name: '3x1 Bar', category: 'bar', matrix: [[1], [1], [1]] },
+  sq_2x2: {
+    id: 'sq_2x2',
+    name: '2x2 Square',
+    category: 'square',
+    matrix: [
+      [1, 1],
+      [1, 1],
+    ],
+  },
+  sq_3x3: {
+    id: 'sq_3x3',
+    name: '3x3 Square',
+    category: 'square',
+    matrix: [
+      [1, 1, 1],
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+  },
+  corner_sm_1: {
+    id: 'corner_sm_1',
+    name: 'Corner 2x2',
+    category: 'corner',
+    matrix: [
+      [1, 0],
+      [1, 1],
+    ],
+  },
+  corner_lg_1: {
+    id: 'corner_lg_1',
+    name: 'Corner 3x3',
+    category: 'corner',
+    matrix: [
+      [1, 0, 0],
+      [1, 0, 0],
+      [1, 1, 1],
+    ],
+  },
+  l_4_1: {
+    id: 'l_4_1',
+    name: 'L-shape',
+    category: 'corner',
+    matrix: [
+      [1, 0],
+      [1, 0],
+      [1, 1],
+    ],
+  },
+  t_up: {
+    id: 't_up',
+    name: 'T-Shape Up',
+    category: 'tshape',
+    matrix: [
+      [0, 1, 0],
+      [1, 1, 1],
+    ],
+  },
+  z_h: {
+    id: 'z_h',
+    name: 'Z-Shape Horiz',
+    category: 'zshape',
+    matrix: [
+      [1, 1, 0],
+      [0, 1, 1],
+    ],
+  },
+};
 
 function resolveChromeBinary() {
   if (process.env.CHROME_PATH) {
@@ -43,713 +150,731 @@ function resolveChromeBinary() {
   );
 }
 
-const baseDir = path.resolve('.');
-const { version: appVersion } = JSON.parse(
-  fs.readFileSync(path.join(baseDir, 'package.json'), 'utf8')
-);
-const chrome = resolveChromeBinary();
-const distAssetsDir = path.join(baseDir, 'dist', 'assets');
-const cssFile = fs.readdirSync(distAssetsDir).find((f) => f.endsWith('.css'));
-const cssContent = fs.readFileSync(path.join(distAssetsDir, cssFile), 'utf8');
-
-// Helper to create an HTML page for inner screen capture (at 776x1396)
-function generateInnerHtml({
-  theme = 'dark',
-  palette = 'pastel',
-  customStyle = '',
-  gridSize = 10,
-  score = '2,840',
-  best = '12,650',
-  combo = null,
-  flow = null,
-  meterPercent = 60,
-  boardCellsHtml = '',
-  trayHtml = '',
-  extraOverlayHtml = ''
-}) {
-  const paletteOverrides = {
-    pastel: `
-      --color-dot: #F43F5E;
-      --color-bar: #0EA5E9;
-      --color-square: #EAB308;
-      --color-corner: #10B981;
-      --color-tshape: #8B5CF6;
-      --color-zshape: #F97316;
-    `,
-    neon: `
-      --color-dot: #FF007F;
-      --color-bar: #00F0FF;
-      --color-square: #FFE600;
-      --color-corner: #39FF14;
-      --color-tshape: #B026FF;
-      --color-zshape: #FF5F1F;
-    `,
-    terracotta: `
-      --color-dot: #C85A32;
-      --color-bar: #4E786B;
-      --color-square: #D4A373;
-      --color-corner: #606C38;
-      --color-tshape: #8B5D33;
-      --color-zshape: #BC6C25;
-    `,
-    colorblind: `
-      --color-dot: #D55E00;
-      --color-bar: #0072B2;
-      --color-square: #F0E442;
-      --color-corner: #009E73;
-      --color-tshape: #CC79A7;
-      --color-zshape: #E69F00;
-    `
+function makePiece(id, colorKey) {
+  const tpl = PIECES[id];
+  if (!tpl) throw new Error(`Unknown piece template: ${id}`);
+  return {
+    id: tpl.id,
+    name: tpl.name,
+    category: tpl.category,
+    matrix: tpl.matrix.map((row) => [...row]),
+    colorKey: colorKey || tpl.category,
   };
+}
+
+function buildBoardFromPattern(size, rows) {
+  if (rows.length !== size) {
+    throw new Error(`Expected ${size} rows, got ${rows.length}`);
+  }
+  const board = [];
+  const boardColors = [];
+  for (let r = 0; r < size; r++) {
+    const line = rows[r];
+    if (line.length !== size) {
+      throw new Error(`Row ${r} expected length ${size}, got ${line.length}`);
+    }
+    const bRow = [];
+    const cRow = [];
+    for (let c = 0; c < size; c++) {
+      const ch = line[c];
+      const colorKey = CHAR_TO_COLOR_KEY[ch] || '';
+      if (colorKey) {
+        bRow.push(1);
+        cRow.push(colorKey);
+      } else {
+        bRow.push(0);
+        cRow.push('');
+      }
+    }
+    board.push(bRow);
+    boardColors.push(cRow);
+  }
+  return { board, boardColors };
+}
+
+function makeSavedState({
+  gridSize,
+  mode,
+  slotCount,
+  pattern,
+  tray,
+  score,
+  comboStreak = 0,
+  maxCombo = 0,
+  totalLines = 0,
+  speedMultiplier = 1,
+  speedPeak = 1,
+  enableUndo = false,
+}) {
+  const { board, boardColors } = buildBoardFromPattern(gridSize, pattern);
+  const colorBag = ['dot', 'bar', 'square', 'corner', 'tshape', 'zshape'];
+
+  const undoState =
+    enableUndo && mode === 'easy'
+      ? {
+          board: board.map((r) => [...r]),
+          boardColors: boardColors.map((r) => [...r]),
+          tray: tray.map((p) => (p ? { ...p, matrix: p.matrix.map((r) => [...r]) } : null)),
+          colorBag: [...colorBag],
+          score: Math.max(0, score - 120),
+          comboStreak: Math.max(0, comboStreak - 1),
+          graceDrops: 0,
+          maxCombo,
+          totalLines: Math.max(0, totalLines - 1),
+          speedMultiplier: 1,
+          speedPeak,
+          cadenceActive: false,
+          cadenceRemaining: 0,
+        }
+      : null;
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    gridSize,
+    mode,
+    slotCount,
+    board,
+    boardColors,
+    tray,
+    colorBag,
+    score,
+    comboStreak,
+    graceDrops: 0,
+    maxCombo,
+    totalLines,
+    speedMultiplier,
+    speedPeak,
+    undoState,
+    savedAt: Date.now(),
+  };
+}
+
+function makeLeaderboards(mode, gridSize, bestScore) {
+  const now = Date.now();
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    [`${mode}_${gridSize}`]: [
+      {
+        score: bestScore,
+        maxCombo: 5,
+        lines: 42,
+        date: 'Dec 5, 2026',
+        timestamp: now,
+      },
+      {
+        score: Math.round(bestScore * 0.78),
+        maxCombo: 4,
+        lines: 31,
+        date: 'Dec 3, 2026',
+        timestamp: now - 172800000,
+      },
+    ],
+  };
+}
+
+function makeSettings({ gridSize, mode, slotCount, theme, activePalette }) {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    gridSize,
+    mode,
+    slotCount,
+    theme,
+    sound: true,
+    vibrate: true,
+    activePalette,
+    customColors: {
+      dot: '#F43F5E',
+      bar: '#0EA5E9',
+      square: '#EAB308',
+      corner: '#10B981',
+      tshape: '#8B5CF6',
+      zshape: '#F97316',
+    },
+  };
+}
+
+const SHOTS = [
+  {
+    id: 'classic-puzzle',
+    filename: 'screenshot-1-classic-puzzle.png',
+    badge: '100% OFFLINE • ZERO ADS',
+    title: 'Mindful Block Puzzle',
+    subtitle: '100% Offline • Zero Ads • Pure Focus',
+    accentColor: '#38BDF8',
+    lang: 'en',
+    settings: makeSettings({
+      gridSize: 10,
+      mode: 'easy',
+      slotCount: 3,
+      theme: 'dark',
+      activePalette: 'pastel',
+    }),
+    savedGame: makeSavedState({
+      gridSize: 10,
+      mode: 'easy',
+      slotCount: 3,
+      score: 4280,
+      comboStreak: 2,
+      maxCombo: 3,
+      totalLines: 14,
+      speedMultiplier: 2,
+      speedPeak: 2,
+      enableUndo: true,
+      pattern: [
+        '..........',
+        '..BB......',
+        '..T...CC..',
+        '.TTT..C...',
+        '......C...',
+        '.SS....ZZ.',
+        '.SS.....ZZ',
+        'BBB..DD.CC',
+        'SS.BBB.CCC',
+        'SS.TTT.BB.',
+      ],
+      tray: [
+        makePiece('sq_2x2', 'square'),
+        makePiece('bar_h3', 'bar'),
+        makePiece('l_4_1', 'corner'),
+      ],
+    }),
+    leaderboards: makeLeaderboards('easy', 10, 12640),
+    cadenceBarPercent: 48,
+    showGameOverReview: false,
+  },
+  {
+    id: 'cadence-combo',
+    filename: 'screenshot-2-cadence-combo.png',
+    badge: 'DYNAMIC RHYTHM MULTIPLIERS',
+    title: 'Laya Flow & Combos',
+    subtitle: 'Clear Lines in Rhythm for Multipliers',
+    accentColor: '#F59E0B',
+    lang: 'en',
+    settings: makeSettings({
+      gridSize: 10,
+      mode: 'easy',
+      slotCount: 3,
+      theme: 'dark',
+      activePalette: 'neon',
+    }),
+    savedGame: makeSavedState({
+      gridSize: 10,
+      mode: 'easy',
+      slotCount: 3,
+      score: 8950,
+      comboStreak: 4,
+      maxCombo: 4,
+      totalLines: 28,
+      speedMultiplier: 3,
+      speedPeak: 3,
+      enableUndo: true,
+      pattern: [
+        '..........',
+        '....CC....',
+        '....C..BB.',
+        '..SS...BB.',
+        '..SS..TTT.',
+        'BBB.CC.T..',
+        'ZZ.BBBBBB.',
+        '.ZZSSSSSS.',
+        'CCCDDBB.TT',
+        'BBBBSSZZ.C',
+      ],
+      tray: [
+        makePiece('bar_h4', 'bar'),
+        makePiece('z_h', 'zshape'),
+        makePiece('corner_sm_1', 'corner'),
+      ],
+    }),
+    leaderboards: makeLeaderboards('easy', 10, 12640),
+    cadenceBarPercent: 82,
+    showGameOverReview: false,
+  },
+  {
+    id: 'multigrid',
+    filename: 'screenshot-3-multigrid.png',
+    badge: 'ADAPTIVE BOARDS & MODES',
+    title: '8×8, 10×10 & 12×12 Grids',
+    subtitle: 'Easy Instant Refill or Hard Challenge',
+    accentColor: '#10B981',
+    lang: 'en',
+    settings: makeSettings({
+      gridSize: 12,
+      mode: 'hard',
+      slotCount: 4,
+      theme: 'dark',
+      activePalette: 'pastel',
+    }),
+    savedGame: makeSavedState({
+      gridSize: 12,
+      mode: 'hard',
+      slotCount: 4,
+      score: 5420,
+      comboStreak: 2,
+      maxCombo: 3,
+      totalLines: 17,
+      speedMultiplier: 2,
+      speedPeak: 2,
+      pattern: [
+        '............',
+        '..BBB.......',
+        '........SS..',
+        '..CC....SS..',
+        '..C..TTT....',
+        '..C...T..ZZ.',
+        '.....DD...ZZ',
+        '.SS....CCC..',
+        '.SS.BBB..C..',
+        'BBB..ZZ.CC..',
+        'CCC.TTT.SS..',
+        'DD.BBBB.SS..',
+      ],
+      tray: [
+        makePiece('bar_h4', 'bar'),
+        makePiece('corner_lg_1', 'corner'),
+        makePiece('t_up', 'tshape'),
+        makePiece('sq_2x2', 'square'),
+      ],
+    }),
+    leaderboards: makeLeaderboards('hard', 12, 14800),
+    cadenceBarPercent: 60,
+    showGameOverReview: false,
+  },
+  {
+    id: 'indian-languages',
+    filename: 'screenshot-4-indian-languages.png',
+    badge: 'OFFLINE REGIONAL LOCALIZATION',
+    title: 'Play in 11 Languages',
+    subtitle: 'Hindi, Tamil, Telugu, Kannada, Malayalam & More',
+    accentColor: '#A855F7',
+    lang: 'hi',
+    settings: makeSettings({
+      gridSize: 10,
+      mode: 'easy',
+      slotCount: 3,
+      theme: 'dark',
+      activePalette: 'pastel',
+    }),
+    savedGame: makeSavedState({
+      gridSize: 10,
+      mode: 'easy',
+      slotCount: 3,
+      score: 3640,
+      comboStreak: 2,
+      maxCombo: 2,
+      totalLines: 11,
+      speedMultiplier: 2,
+      speedPeak: 2,
+      enableUndo: true,
+      pattern: [
+        '..........',
+        '....BBB...',
+        '..CC......',
+        '..C...SS..',
+        '......SS..',
+        '.TTT...ZZ.',
+        '..T.....ZZ',
+        'BBB..CC.DD',
+        'SS.BBB.CCC',
+        'SS.ZZ.TTT.',
+      ],
+      tray: [
+        makePiece('t_up', 'tshape'),
+        makePiece('sq_2x2', 'square'),
+        makePiece('bar_v3', 'bar'),
+      ],
+    }),
+    leaderboards: makeLeaderboards('easy', 10, 12640),
+    cadenceBarPercent: 54,
+    showGameOverReview: false,
+  },
+  {
+    id: 'themes-palettes',
+    filename: 'screenshot-5-themes-palettes.png',
+    badge: 'WCAG AA • OKABE-ITO PALETTE',
+    title: 'Themes & Colorblind-Safe',
+    subtitle: 'AMOLED Dark, Material Light & Okabe-Ito',
+    accentColor: '#009E73',
+    lang: 'en',
+    settings: makeSettings({
+      gridSize: 8,
+      mode: 'easy',
+      slotCount: 3,
+      theme: 'light',
+      activePalette: 'colorblind',
+    }),
+    savedGame: makeSavedState({
+      gridSize: 8,
+      mode: 'easy',
+      slotCount: 3,
+      score: 3180,
+      comboStreak: 3,
+      maxCombo: 3,
+      totalLines: 12,
+      speedMultiplier: 2,
+      speedPeak: 2,
+      enableUndo: true,
+      pattern: [
+        '........',
+        '.BB..CC.',
+        '.....C..',
+        '.SS..TT.',
+        '.SS..T..',
+        'ZZ.BB.D.',
+        '.ZZ.CCC.',
+        'BBB.SS..',
+      ],
+      tray: [
+        makePiece('corner_sm_1', 'corner'),
+        makePiece('bar_h3', 'bar'),
+        makePiece('sq_2x2', 'square'),
+      ],
+    }),
+    leaderboards: makeLeaderboards('easy', 8, 9840),
+    cadenceBarPercent: 66,
+    showGameOverReview: false,
+  },
+  {
+    id: 'gameover-review',
+    filename: 'screenshot-6-gameover-review.png',
+    badge: 'POST-GAME BOARD INSPECTION',
+    title: 'Review Every Move',
+    subtitle: 'Inspect Final Boards & Local High Scores',
+    accentColor: '#8B5CF6',
+    lang: 'en',
+    settings: makeSettings({
+      gridSize: 8,
+      mode: 'hard',
+      slotCount: 3,
+      theme: 'dark',
+      activePalette: 'pastel',
+    }),
+    savedGame: makeSavedState({
+      gridSize: 8,
+      mode: 'hard',
+      slotCount: 3,
+      score: 7840,
+      comboStreak: 0,
+      maxCombo: 4,
+      totalLines: 26,
+      speedMultiplier: 1,
+      speedPeak: 3,
+      pattern: [
+        'BB.SS.CC',
+        'ZZ.SS.C.',
+        '.ZZ.TT.B',
+        'CC.TTT.B',
+        'C.BB.DD.',
+        'SS.ZZ.CC',
+        'SS..ZZ.C',
+        'BB.TT.DD',
+      ],
+      tray: [
+        makePiece('sq_3x3', 'square'),
+        makePiece('corner_lg_1', 'corner'),
+        makePiece('bar_h4', 'bar'),
+      ],
+    }),
+    leaderboards: makeLeaderboards('hard', 8, 9840),
+    cadenceBarPercent: 0,
+    showGameOverReview: true,
+  },
+];
+
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildHarnessHtml(shot) {
+  const payload = JSON.stringify({
+    lang: shot.lang,
+    settings: shot.settings,
+    savedGame: shot.savedGame,
+    leaderboards: shot.leaderboards,
+    cadenceBarPercent: shot.cadenceBarPercent,
+    showGameOverReview: shot.showGameOverReview,
+  });
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${shot.lang}">
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8" />
   <style>
-    ${cssContent}
-    
-    :root {
-      ${paletteOverrides[palette] || paletteOverrides.pastel}
-    }
-
     html, body {
-      width: 776px;
-      height: 1396px;
       margin: 0;
       padding: 0;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
-      background-color: var(--md-sys-color-bg);
-      font-family: system-ui, -apple-system, sans-serif;
+      background: #090D16;
     }
-
-    #app-container {
-      width: 776px;
-      max-width: 776px;
-      height: 1396px;
-      margin: 0 auto;
-      padding: 56px 28px 36px 28px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-sizing: border-box;
-      position: relative;
+    iframe {
+      width: 100vw;
+      height: 100vh;
+      border: 0;
+      display: block;
     }
-
-    .brand-title .laya-brand {
-      font-size: 1.85rem;
-      letter-spacing: 0.14em;
-    }
-    .brand-title .snapgrid-pill {
-      font-size: 1rem;
-      padding: 3px 12px;
-    }
-    .brand-title .version-badge {
-      font-size: 0.85rem;
-      padding: 3px 8px;
-    }
-    .brand-title .m3-tag {
-      font-size: 0.95rem;
-      padding: 3px 10px;
-    }
-    .mode-subtext {
-      font-size: 1.05rem;
-      margin-top: 4px;
-    }
-    .icon-btn {
-      width: 52px;
-      height: 52px;
-    }
-    .icon-btn svg {
-      width: 26px;
-      height: 26px;
-    }
-
-    /* Score Card Scaling */
-    .score-card {
-      border-radius: 24px;
-      padding: 16px 24px;
-      margin-bottom: 8px;
-    }
-    .score-label {
-      font-size: 0.95rem;
-    }
-    .score-number {
-      font-size: 2.6rem;
-    }
-    .best-score-number {
-      font-size: 1.85rem;
-    }
-    .badge {
-      font-size: 1.05rem;
-      padding: 4px 14px;
-    }
-    .laya-meter-title {
-      font-size: 0.9rem;
-    }
-    .cadence-track {
-      height: 8px;
-      margin-top: 8px;
-    }
-
-    /* Board Container */
-    .board-wrapper {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 12px 0;
-    }
-    .grid-container {
-      width: 680px;
-      height: 680px;
-      max-width: 680px;
-      border-radius: 28px;
-      padding: 12px;
-      gap: 5px;
-    }
-    .grid-8 {
-      grid-template-columns: repeat(8, 1fr);
-      grid-template-rows: repeat(8, 1fr);
-      gap: 6px;
-    }
-    .grid-10 {
-      grid-template-columns: repeat(10, 1fr);
-      grid-template-rows: repeat(10, 1fr);
-      gap: 5px;
-    }
-    .grid-12 {
-      grid-template-columns: repeat(12, 1fr);
-      grid-template-rows: repeat(12, 1fr);
-      gap: 4px;
-      padding: 10px;
-    }
-    .board-cell {
-      border-radius: 9px;
-    }
-
-    /* Tray Section */
-    .tray-container {
-      border-radius: 28px;
-      padding: 16px 14px;
-      min-height: 155px;
-      gap: 14px;
-    }
-    .tray-slot {
-      height: 130px;
-      border-radius: 20px;
-    }
-
-    /* GameOver Banner */
-    .gameover-tray-banner {
-      border-radius: 26px;
-      padding: 18px 22px;
-      min-height: 140px;
-    }
-    .gameover-banner-title {
-      font-size: 1.45rem;
-    }
-    .gameover-banner-sub {
-      font-size: 0.95rem;
-    }
-    .btn-gameover-banner-restart {
-      font-size: 1.05rem;
-      padding: 12px 24px;
-    }
-    .btn-gameover-banner-stats {
-      font-size: 1.05rem;
-      padding: 12px 20px;
-    }
-
-    ${customStyle}
   </style>
 </head>
-<body data-theme="${theme}">
-  <div id="app-container">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="brand-group">
-        <div class="brand-title">
-          <span class="laya-brand">LAYA</span>
-          <span class="snapgrid-pill">SNAPGRID</span>
-          <span class="version-badge">v${appVersion}</span>
-          <span class="m3-tag">${gridSize}x${gridSize}</span>
-        </div>
-        <div class="mode-subtext">
-          <span>${gridSize === 8 ? 'Casual (Fast)' : gridSize === 12 ? 'Master (12x12)' : 'Classic (10x10)'}</span>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button class="icon-btn" aria-label="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        </button>
-        <button class="icon-btn" aria-label="Restart">
-          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-        </button>
-      </div>
-    </header>
+<body>
+  <script>
+    const cfg = ${payload};
+    localStorage.clear();
+    localStorage.setItem('laya_tutorial_seen', '1');
+    localStorage.setItem('laya_lang', cfg.lang);
+    localStorage.setItem('laya_soul_lang', cfg.lang);
+    localStorage.setItem('blockdrop_settings', JSON.stringify(cfg.settings));
+    localStorage.setItem('blockdrop_saved_game', JSON.stringify(cfg.savedGame));
+    localStorage.setItem('blockdrop_leaderboards', JSON.stringify(cfg.leaderboards));
 
-    <!-- Score Card -->
-    <div class="score-card">
-      <div class="score-main-row">
-        <div class="score-block">
-          <span class="score-label">SCORE</span>
-          <span class="score-number">${score}</span>
-        </div>
-        <div class="status-badges">
-          ${combo ? `<span class="badge combo-badge active" style="opacity:1; transform:scale(1);">${combo}</span>` : ''}
-          ${flow ? `<span class="badge speed-badge active" style="opacity:1; transform:scale(1);">${flow}</span>` : ''}
-        </div>
-        <div class="score-block best-score-block">
-          <span class="score-label">BEST</span>
-          <span class="best-score-number">${best}</span>
-        </div>
-      </div>
-      <div class="laya-meter-label-row">
-        <span class="laya-meter-title">LAYA CADENCE METER</span>
-      </div>
-      <div class="cadence-track">
-        <div class="cadence-bar" style="width: ${meterPercent}%;"></div>
-      </div>
-    </div>
+    const frame = document.createElement('iframe');
+    frame.src = '/index.html';
+    frame.addEventListener('load', () => {
+      const applyPolish = () => {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        const floatLayer = doc.querySelector('.floating-scores-layer');
+        if (floatLayer) floatLayer.innerHTML = '';
 
-    <!-- Board Grid -->
-    <div class="board-wrapper">
-      <div class="grid-container grid-${gridSize}">
-        ${boardCellsHtml}
-      </div>
-    </div>
+        if (cfg.cadenceBarPercent > 0) {
+          const bar = doc.getElementById('cadence-bar');
+          if (bar) {
+            bar.style.transition = 'none';
+            bar.style.width = cfg.cadenceBarPercent + '%';
+          }
+        }
 
-    <!-- Tray -->
-    ${trayHtml}
+        if (cfg.showGameOverReview) {
+          const tray = doc.getElementById('tray-container');
+          const banner = doc.getElementById('gameover-banner');
+          if (tray) tray.hidden = true;
+          if (banner) banner.hidden = false;
+        }
+      };
 
-    ${extraOverlayHtml}
-  </div>
+      setTimeout(applyPolish, 450);
+      setTimeout(applyPolish, 900);
+    });
+    document.body.appendChild(frame);
+  </script>
 </body>
 </html>`;
 }
 
-function escapeXml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-// Helper to wrap inner screen image into 1080x1920 store marketing SVG
-function generateMarketingSvg({
-  accentColor = '#38BDF8',
-  badgeText = '100% OFFLINE • ZERO ADS',
-  title = 'MINDFUL 10×10 BLOCK PUZZLE',
-  subtitle = 'Relaxing Sanskrit "Laya" Dissolution & Tactile Grid',
-  base64Png = ''
-}) {
+function generateShowcaseSvg({ badge, title, subtitle, accentColor, base64Png }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
   <defs>
     <linearGradient id="bgCanvas" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#070A12" />
-      <stop offset="50%" stop-color="#0B0F1C" />
-      <stop offset="100%" stop-color="#020408" />
+      <stop offset="0%" stop-color="#060913" />
+      <stop offset="52%" stop-color="#0B1120" />
+      <stop offset="100%" stop-color="#03050B" />
     </linearGradient>
-    <radialGradient id="headerGlow" cx="50%" cy="15%" r="45%">
-      <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.25" />
+    <radialGradient id="topGlow" cx="50%" cy="14%" r="48%">
+      <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="${accentColor}" stop-opacity="0.06" />
       <stop offset="100%" stop-color="#000000" stop-opacity="0" />
     </radialGradient>
+    <radialGradient id="phoneAura" cx="50%" cy="62%" r="46%">
+      <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bezelRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="50%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#334155" />
+    </linearGradient>
+    <filter id="phoneShadow" x="-12%" y="-6%" width="124%" height="118%">
+      <feDropShadow dx="0" dy="28" stdDeviation="30" flood-color="#000000" flood-opacity="0.72" />
+    </filter>
     <clipPath id="screenClip">
-      <rect x="12" y="12" width="776" height="1396" rx="54" />
+      <rect x="14" y="14" width="696" height="1454" rx="48" />
     </clipPath>
   </defs>
 
-  <!-- Background Base -->
   <rect width="1080" height="1920" fill="url(#bgCanvas)" />
-  <rect width="1080" height="600" fill="url(#headerGlow)" />
+  <rect width="1080" height="720" fill="url(#topGlow)" />
+  <rect width="1080" height="1920" fill="url(#phoneAura)" />
 
-  <!-- Top Marketing Header Section -->
-  <g transform="translate(0, 110)">
-    <!-- Pill Badge -->
-    <g transform="translate(540, 0)">
-      <rect x="-195" y="0" width="390" height="42" rx="21" fill="rgba(255, 255, 255, 0.08)" stroke="${accentColor}" stroke-width="2" />
-      <text x="0" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="900" fill="${accentColor}" text-anchor="middle" letter-spacing="1.5">${escapeXml(badgeText)}</text>
-    </g>
+  <!-- Top Studio Header -->
+  <g transform="translate(540, 96)">
+    <rect x="-215" y="0" width="430" height="44" rx="22" fill="rgba(255, 255, 255, 0.06)" stroke="${accentColor}" stroke-opacity="0.65" stroke-width="1.75" />
+    <text x="0" y="28" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="800" fill="${accentColor}" text-anchor="middle" letter-spacing="1.8">${escapeXml(badge)}</text>
 
-    <!-- Big Headline -->
-    <text x="540" y="105" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="900" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">
-      ${escapeXml(title)}
-    </text>
+    <text x="0" y="122" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="54" font-weight="900" fill="#F8FAFC" text-anchor="middle" letter-spacing="-0.5">${escapeXml(title)}</text>
 
-    <!-- Subtitle -->
-    <text x="540" y="152" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#94A3B8" text-anchor="middle">
-      ${escapeXml(subtitle)}
-    </text>
+    <text x="0" y="176" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="25" font-weight="600" fill="#94A3B8" text-anchor="middle">${escapeXml(subtitle)}</text>
   </g>
 
-  <!-- Centered Phone Showcase Frame -->
-  <g transform="translate(140, 360)">
-    <!-- Phone Outer Shell -->
-    <rect x="0" y="0" width="800" height="1420" rx="64" fill="#020408" stroke="#334155" stroke-width="6" />
-    <rect x="12" y="12" width="776" height="1396" rx="54" fill="#090D16" />
+  <!-- Centered Obsidian Phone Showcase Frame -->
+  <g transform="translate(178, 344)" filter="url(#phoneShadow)">
+    <rect x="0" y="0" width="724" height="1482" rx="60" fill="#04070E" stroke="url(#bezelRim)" stroke-width="5" />
+    <rect x="14" y="14" width="696" height="1454" rx="48" fill="#090D16" />
 
-    <!-- Embedded Real Game Screen -->
-    <image href="data:image/png;base64,${base64Png}" x="12" y="12" width="776" height="1396" clip-path="url(#screenClip)" preserveAspectRatio="xMidYMin slice" />
+    <image href="data:image/png;base64,${base64Png}" x="14" y="14" width="696" height="1454" clip-path="url(#screenClip)" preserveAspectRatio="xMidYMin slice" />
 
-    <!-- Subtle Screen Glare Border -->
-    <rect x="12" y="12" width="776" height="1396" rx="54" fill="none" stroke="rgba(255, 255, 255, 0.08)" stroke-width="2" pointer-events="none" />
+    <rect x="14" y="14" width="696" height="1454" rx="48" fill="none" stroke="rgba(255, 255, 255, 0.10)" stroke-width="1.5" />
 
-    <!-- Dynamic Island / Speaker Notch -->
-    <rect x="290" y="24" width="220" height="34" rx="17" fill="#020408" />
-    <circle cx="470" cy="41" r="6" fill="#1E293B" />
+    <!-- Minimal Speaker / Camera Pill -->
+    <rect x="292" y="24" width="140" height="22" rx="11" fill="#04070E" />
+    <circle cx="404" cy="35" r="4.5" fill="#1E293B" />
   </g>
 </svg>`;
 }
 
-// Generate cell grids
-function makeGrid(size, filledMap = {}) {
-  let html = '';
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const key = `${r},${c}`;
-      const fill = filledMap[key];
-      if (fill) {
-        const cls = fill.cls ? `board-cell ${fill.cls}` : 'board-cell filled';
-        const st = fill.color ? `background: ${fill.color};` : '';
-        html += `<div class="${cls}" style="${st}"></div>`;
-      } else {
-        html += `<div class="board-cell"></div>`;
+function startStaticServer(distDir, shotsById) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      try {
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        const pathname = decodeURIComponent(reqUrl.pathname);
+
+        if (pathname.startsWith('/__harness/')) {
+          const shotId = pathname.slice('/__harness/'.length);
+          const shot = shotsById.get(shotId);
+          if (!shot) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(`Unknown screenshot harness: ${shotId}`);
+            return;
+          }
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(buildHarnessHtml(shot));
+          return;
+        }
+
+        const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+        const resolved = path.resolve(distDir, relPath);
+        if (!resolved.startsWith(distDir + path.sep) && resolved !== distDir) {
+          res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Forbidden');
+          return;
+        }
+
+        if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Not Found');
+          return;
+        }
+
+        const ext = path.extname(resolved).toLowerCase();
+        const mime = MIME_TYPES[ext] || 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': mime });
+        fs.createReadStream(resolved).pipe(res);
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(err instanceof Error ? err.message : String(err));
       }
-    }
-  }
-  return html;
-}
+    });
 
-// Generate tray piece HTML
-function makePiece(matrix, colorVar, tileSize = 24) {
-  const rows = matrix.length;
-  const cols = matrix[0].length;
-  let tiles = '';
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (matrix[r][c]) {
-        tiles += `<div class="tray-piece-tile" style="grid-row: ${r+1}; grid-column: ${c+1}; width: ${tileSize}px; height: ${tileSize}px; background: ${colorVar};"></div>`;
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      if (!addr || typeof addr === 'string') {
+        reject(new Error('Failed to bind temporary HTTP server.'));
+        return;
       }
-    }
+      resolve({ server, baseUrl: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+}
+
+async function captureUrl(
+  chrome,
+  url,
+  outPng,
+  { width, height, dpr = 1, virtualTimeBudgetMs = 2500, profileDir }
+) {
+  await execFileAsync(chrome, [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--disable-dev-shm-usage',
+    '--disable-background-networking',
+    '--no-first-run',
+    '--hide-scrollbars',
+    `--user-data-dir=${profileDir}`,
+    `--window-size=${width},${height}`,
+    `--force-device-scale-factor=${dpr}`,
+    `--virtual-time-budget=${virtualTimeBudgetMs}`,
+    `--screenshot=${outPng}`,
+    url,
+  ]);
+}
+
+async function main() {
+  const baseDir = path.resolve('.');
+  const distDir = path.join(baseDir, 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+
+  if (!fs.existsSync(distIndex)) {
+    throw new Error(
+      `Built app not found at ${distIndex}. Run "npm run build" before running "npm run assets:screenshots".`
+    );
   }
-  return `<div class="tray-piece" style="display: grid; grid-template-columns: repeat(${cols}, ${tileSize}px); grid-template-rows: repeat(${rows}, ${tileSize}px); gap: 4px;">${tiles}</div>`;
-}
 
-console.log(`Building real in-game screenshots for v${appVersion} (1, 2, 3, 5, 6)...`);
+  const { version: appVersion } = JSON.parse(
+    fs.readFileSync(path.join(baseDir, 'package.json'), 'utf8')
+  );
+  const chrome = resolveChromeBinary();
+  const outDir = path.join(baseDir, 'store-assets', 'screenshots');
+  fs.mkdirSync(outDir, { recursive: true });
 
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'laya-screenshots-'));
+  const shotsById = new Map(SHOTS.map((shot) => [shot.id, shot]));
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'laya-screenshots-'));
+  const { server, baseUrl } = await startStaticServer(distDir, shotsById);
 
-function renderScreenToPng(htmlStr, outPng) {
-  const tmpHtml = path.join(tempDir, `temp-${Date.now()}.html`);
-  fs.writeFileSync(tmpHtml, htmlStr, 'utf8');
-  execFileSync(chrome, [
-    '--headless=new',
-    `--screenshot=${outPng}`,
-    '--window-size=776,1396',
-    '--hide-scrollbars',
-    '--default-background-color=090D16',
-    pathToFileURL(tmpHtml).href,
-  ]);
-  fs.unlinkSync(tmpHtml);
-}
+  console.log(`Capturing ${SHOTS.length} real dist/ screenshots for v${appVersion} via ${baseUrl}...`);
 
-function renderSvgToPng(svgStr, outPng) {
-  const tmpSvg = path.join(tempDir, `marketing-${Date.now()}.svg`);
-  fs.writeFileSync(tmpSvg, svgStr, 'utf8');
-  execFileSync(chrome, [
-    '--headless=new',
-    `--screenshot=${outPng}`,
-    '--window-size=1080,1920',
-    '--hide-scrollbars',
-    '--default-background-color=00000000',
-    pathToFileURL(tmpSvg).href,
-  ]);
-  fs.unlinkSync(tmpSvg);
-}
+  try {
+    for (const shot of SHOTS) {
+      const rawPng = path.join(tempDir, `raw-${shot.id}.png`);
+      const appProfileDir = path.join(tempDir, `profile-app-${shot.id}`);
+      const frameProfileDir = path.join(tempDir, `profile-frame-${shot.id}`);
+      const harnessUrl = `${baseUrl}/__harness/${shot.id}`;
 
-try {
+      await captureUrl(chrome, harnessUrl, rawPng, {
+        width: CAPTURE_WIDTH,
+        height: CAPTURE_HEIGHT,
+        dpr: 2,
+        virtualTimeBudgetMs: 2500,
+        profileDir: appProfileDir,
+      });
 
-// ==========================================
-// SCREENSHOT 1: Classic Puzzle (10x10)
-// ==========================================
-console.log('Rendering Screenshot 1: Classic Puzzle...');
-const map1 = {};
-// Some placed blocks across 10x10
-[[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'filled', color: 'var(--color-bar)' });
-[[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'filled', color: 'var(--color-square)' });
-[[9,0],[9,1],[9,2],[9,3],[9,4],[9,5],[9,6],[9,7],[9,8],[9,9]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'filled', color: 'var(--color-dot)' });
-[[5,2],[5,3],[6,2],[6,3]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'filled', color: 'var(--color-square)' });
-[[3,7],[4,7],[5,7],[5,8]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'filled', color: 'var(--color-corner)' });
-[[2,1],[3,1],[4,1]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'filled', color: 'var(--color-tshape)' });
-// Active Ghost Preview: an amber 2x2 square dropping at [4,4]
-[[4,4],[4,5],[5,4],[5,5]].forEach(([r,c]) => map1[`${r},${c}`] = { cls: 'ghost', color: 'var(--color-zshape)' });
+      const base64Png = fs.readFileSync(rawPng).toString('base64');
+      const showcaseSvg = generateShowcaseSvg({
+        badge: shot.badge,
+        title: shot.title,
+        subtitle: shot.subtitle,
+        accentColor: shot.accentColor,
+        base64Png,
+      });
 
-const tray1 = `
-<div class="tray-container tray-3">
-  <div class="tray-slot">${makePiece([[1,1],[1,1]], 'var(--color-zshape)', 26)}</div>
-  <div class="tray-slot">${makePiece([[1,1,1]], 'var(--color-bar)', 26)}</div>
-  <div class="tray-slot">${makePiece([[1,0],[1,0],[1,1]], 'var(--color-corner)', 24)}</div>
-</div>`;
+      const tmpSvg = path.join(tempDir, `showcase-${shot.id}.svg`);
+      fs.writeFileSync(tmpSvg, showcaseSvg, 'utf8');
 
-const innerHtml1 = generateInnerHtml({
-  theme: 'dark',
-  palette: 'pastel',
-  gridSize: 10,
-  score: '2,840',
-  best: '12,650',
-  combo: 'Combo x2',
-  flow: '⚡ Laya Flow x1',
-  meterPercent: 55,
-  boardCellsHtml: makeGrid(10, map1),
-  trayHtml: tray1
-});
+      const outPng = path.join(outDir, shot.filename);
+      await captureUrl(chrome, pathToFileURL(tmpSvg).href, outPng, {
+        width: 1080,
+        height: 1920,
+        dpr: 1,
+        virtualTimeBudgetMs: 500,
+        profileDir: frameProfileDir,
+      });
 
-const innerPng1 = path.join(tempDir, 'inner-1.png');
-renderScreenToPng(innerHtml1, innerPng1);
-const b64_1 = fs.readFileSync(innerPng1).toString('base64');
-
-const svg1 = generateMarketingSvg({
-  accentColor: '#38BDF8',
-  badgeText: '100% OFFLINE • ZERO ADS • SDK 36',
-  title: 'MINDFUL 10×10 BLOCK PUZZLE',
-  subtitle: 'Relaxing Sanskrit "Laya" Dissolution & Edge-to-Edge Play',
-  base64Png: b64_1
-});
-renderSvgToPng(svg1, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-1-classic-puzzle.png'));
-console.log('✓ Screenshot 1 complete.');
-
-// ==========================================
-// SCREENSHOT 2: Speed Flow & Combos
-// ==========================================
-console.log('Rendering Screenshot 2: Cadence & Combo...');
-const map2 = {};
-// Row 6 and Row 8 are clearing!
-for (let c = 0; c < 10; c++) {
-  map2[`6,${c}`] = { cls: 'filled line-preview', color: 'var(--color-bar)' };
-  map2[`8,${c}`] = { cls: 'filled clearing', color: 'var(--color-square)' };
-}
-[[4,0],[5,0],[7,0]].forEach(([r,c]) => map2[`${r},${c}`] = { cls: 'filled', color: 'var(--color-dot)' });
-[[3,3],[4,3],[5,3]].forEach(([r,c]) => map2[`${r},${c}`] = { cls: 'filled', color: 'var(--color-tshape)' });
-[[2,7],[3,7],[4,7],[5,7]].forEach(([r,c]) => map2[`${r},${c}`] = { cls: 'filled', color: 'var(--color-corner)' });
-[[9,2],[9,3],[9,4],[9,5]].forEach(([r,c]) => map2[`${r},${c}`] = { cls: 'filled', color: 'var(--color-zshape)' });
-
-const tray2 = `
-<div class="tray-container tray-3">
-  <div class="tray-slot">${makePiece([[1,1,1,1]], 'var(--color-bar)', 24)}</div>
-  <div class="tray-slot">${makePiece([[0,1],[1,1],[1,0]], 'var(--color-zshape)', 24)}</div>
-  <div class="tray-slot">${makePiece([[1,1],[1,1]], 'var(--color-dot)', 26)}</div>
-</div>`;
-
-const floatingScoreHtml = `
-<div class="floating-scores-layer">
-  <div class="floating-score" style="top: 50%; left: 50%; font-size: 1.8rem; color: #F59E0B; text-shadow: 0 4px 12px rgba(245, 158, 11, 0.8);">+720 FLOW COMBO!</div>
-</div>`;
-
-const innerHtml2 = generateInnerHtml({
-  theme: 'dark',
-  palette: 'pastel',
-  gridSize: 10,
-  score: '6,420',
-  best: '12,650',
-  combo: 'Combo x4 🔥',
-  flow: '⚡ Laya Flow x3',
-  meterPercent: 88,
-  boardCellsHtml: makeGrid(10, map2),
-  trayHtml: tray2,
-  extraOverlayHtml: floatingScoreHtml
-});
-
-const innerPng2 = path.join(tempDir, 'inner-2.png');
-renderScreenToPng(innerHtml2, innerPng2);
-const b64_2 = fs.readFileSync(innerPng2).toString('base64');
-
-const svg2 = generateMarketingSvg({
-  accentColor: '#F59E0B',
-  badgeText: 'FLOW CADENCE & COMBOS',
-  title: 'DYNAMIC LAYA CADENCE',
-  subtitle: 'Chain 4-Second Rhythm Drops for Multiplied Line Clears',
-  base64Png: b64_2
-});
-renderSvgToPng(svg2, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-2-cadence-combo.png'));
-console.log('✓ Screenshot 2 complete.');
-
-// ==========================================
-// SCREENSHOT 3: Multi-Grid Adaptability (8x8 & 12x12)
-// ==========================================
-console.log('Rendering Screenshot 3: Multi-Grid Adaptability...');
-const map3 = {};
-// 8x8 Compact Board
-[[5,0],[5,1],[5,2],[5,3],[5,4],[5,5],[5,6]].forEach(([r,c]) => map3[`${r},${c}`] = { cls: 'filled', color: 'var(--color-bar)' });
-[[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7]].forEach(([r,c]) => map3[`${r},${c}`] = { cls: 'filled', color: 'var(--color-corner)' });
-[[7,0],[7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]].forEach(([r,c]) => map3[`${r},${c}`] = { cls: 'filled', color: 'var(--color-square)' });
-[[3,3],[3,4],[4,3],[4,4]].forEach(([r,c]) => map3[`${r},${c}`] = { cls: 'filled', color: 'var(--color-dot)' });
-[[2,1],[3,1],[4,1]].forEach(([r,c]) => map3[`${r},${c}`] = { cls: 'filled', color: 'var(--color-tshape)' });
-
-const tray3 = `
-<div class="tray-container tray-3">
-  <div class="tray-slot">${makePiece([[1,1,1]], 'var(--color-corner)', 28)}</div>
-  <div class="tray-slot">${makePiece([[1,1],[1,1]], 'var(--color-square)', 28)}</div>
-  <div class="tray-slot">${makePiece([[1],[1]], 'var(--color-dot)', 28)}</div>
-</div>`;
-
-const innerHtml3 = generateInnerHtml({
-  theme: 'dark',
-  palette: 'pastel',
-  gridSize: 8,
-  score: '3,150',
-  best: '9,800',
-  combo: 'Combo x2',
-  flow: '⚡ Laya Flow x2',
-  meterPercent: 70,
-  boardCellsHtml: makeGrid(8, map3),
-  trayHtml: tray3
-});
-
-const innerPng3 = path.join(tempDir, 'inner-3.png');
-renderScreenToPng(innerHtml3, innerPng3);
-const b64_3 = fs.readFileSync(innerPng3).toString('base64');
-
-const svg3 = generateMarketingSvg({
-  accentColor: '#10B981',
-  badgeText: '8×8 • 10×10 • 12×12 BOARDS',
-  title: 'ADAPTIVE GRID SIZES',
-  subtitle: 'Switch Between Compact Quick Play & Grand Masters',
-  base64Png: b64_3
-});
-renderSvgToPng(svg3, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-3-multigrid.png'));
-console.log('✓ Screenshot 3 complete.');
-
-// ==========================================
-// SCREENSHOT 5: Okabe-Ito Colorblind-Safe & Curated Themes
-// ==========================================
-console.log('Rendering Screenshot 5: Okabe-Ito Colorblind-Safe & Color Themes...');
-const map5 = {};
-// High-contrast Okabe-Ito colorblind-safe layout across all 6 block categories
-[[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[6,6],[6,7],[6,8]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-bar)' });
-[[7,2],[7,3],[7,4],[7,5],[7,6],[7,7],[7,8],[7,9]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-dot)' });
-[[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,6],[8,7],[8,8],[8,9]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-corner)' });
-[[4,4],[4,5],[5,4],[5,5]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-square)' });
-[[3,1],[4,1],[5,1]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-tshape)' });
-[[2,8],[3,8],[4,8],[4,9]].forEach(([r,c]) => map5[`${r},${c}`] = { cls: 'filled', color: 'var(--color-zshape)' });
-
-const tray5 = `
-<div class="tray-container tray-3">
-  <div class="tray-slot">${makePiece([[1,1],[1,1]], 'var(--color-square)', 26)}</div>
-  <div class="tray-slot">${makePiece([[0,1,0],[1,1,1]], 'var(--color-tshape)', 24)}</div>
-  <div class="tray-slot">${makePiece([[1,1,1]], 'var(--color-bar)', 26)}</div>
-</div>`;
-
-const themeRibbonOverlay5 = `
-<div style="position: absolute; bottom: 214px; left: 28px; right: 28px; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-radius: 18px; background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(56, 189, 248, 0.45); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);">
-  <div style="display: flex; flex-direction: column; gap: 2px;">
-    <span style="font-size: 0.95rem; font-weight: 800; color: #F8FAFC;">Okabe-Ito (Colorblind-Safe)</span>
-    <span style="font-size: 0.78rem; font-weight: 600; color: #94A3B8;">Also includes AMOLED Dark • Material Light • Cyber Neon • Terracotta</span>
-  </div>
-  <div style="display: flex; align-items: center; gap: 6px;">
-    <span style="width: 18px; height: 18px; border-radius: 50%; background: #D55E00;"></span>
-    <span style="width: 18px; height: 18px; border-radius: 50%; background: #0072B2;"></span>
-    <span style="width: 18px; height: 18px; border-radius: 50%; background: #F0E442;"></span>
-    <span style="width: 18px; height: 18px; border-radius: 50%; background: #009E73;"></span>
-    <span style="width: 18px; height: 18px; border-radius: 50%; background: #CC79A7;"></span>
-    <span style="width: 18px; height: 18px; border-radius: 50%; background: #E69F00;"></span>
-  </div>
-</div>`;
-
-const innerHtml5 = generateInnerHtml({
-  theme: 'dark',
-  palette: 'colorblind',
-  gridSize: 10,
-  score: '5,180',
-  best: '14,200',
-  combo: 'Combo x3',
-  flow: '⚡ Laya Flow x2',
-  meterPercent: 80,
-  boardCellsHtml: makeGrid(10, map5),
-  trayHtml: tray5,
-  extraOverlayHtml: themeRibbonOverlay5
-});
-
-const innerPng5 = path.join(tempDir, 'inner-5.png');
-renderScreenToPng(innerHtml5, innerPng5);
-const b64_5 = fs.readFileSync(innerPng5).toString('base64');
-
-const svg5 = generateMarketingSvg({
-  accentColor: '#009E73',
-  badgeText: 'OKABE-ITO COLORBLIND-SAFE • WCAG AA',
-  title: 'ACCESSIBLE COLOR THEMES',
-  subtitle: 'Okabe-Ito Palette, AMOLED Dark, Material Light & Cyber Neon',
-  base64Png: b64_5
-});
-renderSvgToPng(svg5, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-5-themes-palettes.png'));
-console.log('✓ Screenshot 5 complete.');
-
-// ==========================================
-// SCREENSHOT 6: End-of-Game Board Review Banner
-// ==========================================
-console.log('Rendering Screenshot 6: Game Over Review...');
-const map6 = {};
-// Grid packed with blocks triggering game over
-for (let r = 2; r < 10; r++) {
-  for (let c = 0; c < 10; c++) {
-    if ((r + c) % 5 !== 0) {
-      const colors = ['var(--color-dot)', 'var(--color-bar)', 'var(--color-square)', 'var(--color-corner)', 'var(--color-tshape)', 'var(--color-zshape)'];
-      map6[`${r},${c}`] = { cls: 'filled', color: colors[(r * 3 + c) % colors.length] };
+      console.log(`✓ Rendered ${shot.filename}`);
     }
+
+    console.log(`All ${SHOTS.length} store screenshots rendered cleanly into store-assets/screenshots/.`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 }
 
-const banner6 = `
-<div class="gameover-tray-banner" id="gameover-banner" style="display: flex; position: relative;">
-  <div class="gameover-banner-content" style="width: 100%; display: flex; align-items: center; justify-content: space-between;">
-    <div class="gameover-banner-text" style="display: flex; flex-direction: column; gap: 4px;">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span class="gameover-pulse-dot" style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #EF4444; box-shadow: 0 0 10px #EF4444;"></span>
-        <span class="gameover-banner-title" style="font-size: 1.45rem; font-weight: 900; color: #FFFFFF;">Game Over</span>
-      </div>
-      <span class="gameover-banner-sub" style="font-size: 0.95rem; color: #94A3B8;">Review board • Tap below to play again</span>
-    </div>
-    <div class="gameover-banner-actions" style="display: flex; align-items: center; gap: 10px;">
-      <button class="btn btn-primary btn-gameover-banner-restart" style="display: flex; align-items: center; gap: 8px; font-weight: 800; border-radius: 14px; background: #38BDF8; color: #082F49; border: none;">
-        <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.5;"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-        <span>Play Again</span>
-      </button>
-      <button class="btn btn-tonal btn-gameover-banner-stats" style="font-weight: 700; border-radius: 14px; background: #1E293B; color: #F1F5F9; border: none;">
-        Stats
-      </button>
-    </div>
-  </div>
-</div>`;
-
-const innerHtml6 = generateInnerHtml({
-  theme: 'dark',
-  palette: 'pastel',
-  gridSize: 10,
-  score: '8,750',
-  best: '12,650',
-  combo: null,
-  flow: null,
-  meterPercent: 0,
-  boardCellsHtml: makeGrid(10, map6),
-  trayHtml: banner6
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
 });
-
-const innerPng6 = path.join(tempDir, 'inner-6.png');
-renderScreenToPng(innerHtml6, innerPng6);
-const b64_6 = fs.readFileSync(innerPng6).toString('base64');
-
-const svg6 = generateMarketingSvg({
-  accentColor: '#8B5CF6',
-  badgeText: 'BOARD REVIEW • KEYBOARD PLAY',
-  title: 'END-OF-GAME BOARD REVIEW',
-  subtitle: 'Inspect Your Grid, Play by Touch or Keyboard & Restart Fast',
-  base64Png: b64_6
-});
-renderSvgToPng(svg6, path.join(baseDir, 'store-assets', 'screenshots', 'screenshot-6-gameover-review.png'));
-console.log('✓ Screenshot 6 complete.');
-
-console.log('🎉 All in-game screenshots rendered and saved successfully!');
-} finally {
-  fs.rmSync(tempDir, { recursive: true, force: true });
-}

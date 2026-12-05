@@ -1976,7 +1976,7 @@ class BlockGame {
         goDeltaPill.hidden = false;
       } else if (this.bestScore > this.score && this.score > 0) {
         const diff = this.bestScore - this.score;
-        goDeltaPill.textContent = `${this.formatNumber(diff)} to beat ${this.t('best_score')}`;
+        goDeltaPill.textContent = `-${this.formatNumber(diff)} · ${this.t('best_score')}`;
         goDeltaPill.className = 'delta-pill';
         goDeltaPill.hidden = false;
       } else {

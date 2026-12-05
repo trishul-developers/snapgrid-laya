@@ -339,7 +339,6 @@
     #current-score,
     #best-score,
     #go-score,
-    #go-best,
     .leaderboard-score {
       font-variant-numeric: tabular-nums;
     }
@@ -1367,7 +1366,7 @@
     /* Sticky Settings Top Action Bar */
     .settings-top-actions {
       position: sticky;
-      top: -8px;
+      top: 0;
       z-index: 20;
       display: flex;
       align-items: center;

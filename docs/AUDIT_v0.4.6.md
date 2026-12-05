@@ -6,22 +6,40 @@
 
 ---
 
-## Baseline Metrics (v0.4.6 → Post-PR 1)
+## Baseline Metrics (v0.4.6 → Post-PR 1 → Post-PR 2)
 
-| Metric | v0.4.6 Baseline (`4648edd`) | Post-PR 1 (`audit/1-tooling-ci-hygiene`) | Delta / Notes |
-| --- | --- | --- | --- |
-| Local Verification Node / npm | `v18.20.4` / `9.2.0` (CI: Node `22.x`) | `v18.20.4` / `9.2.0` (CI: Node `22.x`) | `vite@^6.4.6`, `vitest@^2.1.8`, `eslint@^9.39.5` run cleanly on both Node 18 & 22 |
-| `dist/assets/index-*.css` | 33,811 B (33.02 KiB) | 26,707 B (26.08 KiB) | **-7,104 B (-21.0%)** after removing unused Tailwind v4 preflight and restoring `font-family: inherit` on form controls |
-| `dist/assets/index-*.js` | 101,785 B (99.40 KiB) | 102,397 B (100.00 KiB) | +612 B (Vite 6 Rollup output vs Vite 8 Rolldown) |
-| `dist/index.html` | 25,477 B (24.88 KiB) | 25,477 B (24.88 KiB) | Unchanged |
-| `dist/sw.js` + `manifest.json` + `icon.svg` | 7,450 B (7.28 KiB) | 7,450 B (7.28 KiB) | Unchanged |
-| Total `dist/` Size (6 files) | **168,523 B (164.57 KiB)** | **162,031 B (158.23 KiB)** | **-6,492 B (-3.9%)** |
-| `npm ci` | Broken / drifted (`bun.lock` + stale `package-lock.json`) | **Pass** locally (226 packages, 2–3s) | Regenerated locally; pending final local `git push` of `package-lock.json` |
-| `npm run lint` | `tsc --noEmit` (did not lint JS) | **Pass** (0 errors, 12 `catch (e)` warnings) | ESLint flat config covering `src`, `public/sw.js`, `scripts`, `tests` + `ignores` for `dist/**`, `android/**`, `node_modules/**` |
-| `npm test` | Not configured | **Pass** (1 file, 3/3 smoke tests) | Vitest test runner wired to CI |
-| `npm run build` | Coupled to `cap sync` + incompatible with Node 18 | **Pass** (293ms) | Pure `vite build`; `cap:build` split out |
+| Metric | v0.4.6 Baseline (`4648edd`) | Post-PR 1 (`audit/1-tooling-ci-hygiene`) | Post-PR 2 (`audit/2-engine-modular-perf`) | Delta / Notes |
+| --- | --- | --- | --- | --- |
+| Local Verification Node / npm | `v18.20.4` / `9.2.0` (CI: Node `22.x`) | `v18.20.4` / `9.2.0` (CI: Node `22.x`) | `v18.20.4` / `9.2.0` (CI: Node `22.x`) | `vite@^6.4.6`, `vitest@^2.1.8`, `eslint@^9.39.5` run cleanly on both Node 18 & 22 |
+| `dist/assets/index-*.css` | 33,811 B (33.02 KiB) | 26,707 B (26.08 KiB) | 26,733 B (26.11 KiB) | +26 B vs PR 1 (`transform: scaleX(0)` + `will-change: transform` on `.cadence-bar`) |
+| `dist/assets/index-*.js` | 101,785 B (99.40 KiB) | 102,397 B (100.00 KiB) | 112,195 B (109.57 KiB) | +9,798 B (+2.72 KiB gzip) vs PR 1 for schema validation, Pointer Events, Web Audio scheduling, and modular engine |
+| `dist/index.html` | 25,477 B (24.88 KiB) | 25,477 B (24.88 KiB) | 25,477 B (24.88 KiB) | Unchanged |
+| `dist/sw.js` + `manifest.json` + `icon.svg` | 7,450 B (7.28 KiB) | 7,450 B (7.28 KiB) | 7,450 B (7.28 KiB) | Unchanged |
+| Total `dist/` Size (6 files) | **168,523 B (164.57 KiB)** | **162,031 B (158.23 KiB)** | **171,855 B (167.83 KiB)** | +9,824 B vs PR 1 (12 Vite modules bundled cleanly) |
+| `npm ci` | Broken / drifted (`bun.lock` + stale `package-lock.json`) | **Pass** locally (226 packages, 2–3s) | **Pass** | Regenerated locally; pending final local `git push` of `package-lock.json` |
+| `npm run lint` | `tsc --noEmit` (did not lint JS) | **Pass** (0 errors, 12 `catch (e)` warnings) | **Pass** (0 errors, **0 warnings in `src/`, `scripts/`, `tests/`**; 1 pre-existing warning in `public/sw.js`) | All 11 `src/game.js` warnings eliminated |
+| `npm test` | Not configured | **Pass** (1 file, 3/3 smoke tests) | **Pass** (**5 files, 23/23 tests**) | Covers board rules, zero-alloc previews, weighted bag, ColorBag, scoring, tie-score, schema storage, undo cadence stripping, and quota retry |
+| `npm run build` | Coupled to `cap sync` + incompatible with Node 18 | **Pass** (293ms) | **Pass** (383ms) | Pure `vite build`; `cap:build` split out |
 
 > Baseline `v0.4.6` bundle measurements were extracted directly from the published `store-assets/laya-webapp-v0.4.6.zip` release artifact.
+
+---
+
+## PR 2 Performance Benchmarks & Test Summary
+
+Measured with `node scripts/bench-engine.mjs` on Node `v18.20.4`:
+
+| Benchmark | Iterations | Before (ops/sec) | After (ops/sec) | Speedup | Optimization |
+| --- | --- | --- | --- | --- | --- |
+| Line Preview Detection (10x10) | 100,000 | 1,873,814 | 9,486,617 | **5.06x** | Zero-allocation `findPreviewLines()` inspecting only touched rows/cols instead of cloning `board` + full scan |
+| Weighted Piece Draw | 100,000 | 723,887 | 14,330,138 | **19.80x** | Precomputed cumulative `Float64Array` + binary search (`drawWeightedPiece`) instead of per-draw `map`/`filter`/`reduce` |
+| Particle Removal (200 active, 20% dead) | 60,000 | 478,413 | 1,058,082 | **2.21x** | O(1) swap-and-pop removal instead of `Array.prototype.splice` |
+
+| Verification Suite | Result | Details |
+| --- | --- | --- |
+| `npm run lint` | **Pass** | 0 errors; 0 warnings in `src/`, `scripts/`, `tests/` (1 pre-existing warning in `public/sw.js`) |
+| `npm test` | **Pass** | 5 test files (`smoke`, `engine-board`, `engine-bag`, `engine-scoring`, `storage`), **23/23 tests passed** |
+| `npm run build` | **Pass** | 12 modules transformed cleanly in 383ms; zero `innerHTML` sinks in `src/` |
 
 ---
 
@@ -36,21 +54,21 @@
 - [ ] Harden `.github/workflows/package-and-release.yml` (verified locally and staged at `docs/ci/package-and-release.yml`; pending final local `git push` with `workflow` OAuth scope via `cp docs/ci/package-and-release.yml .github/workflows/package-and-release.yml`): add `pull_request` trigger (`main`, `release/**`), workflow `concurrency`, least-privilege `permissions` (`contents: read` top-level, `contents: write` only on `publish-release`), 40-char SHA-pinned GitHub Actions, `verify` job (`npm ci`, `lint`, `test`, `build`), strict `npm ci` + npm/Gradle caches, fail-fast `sdkmanager` (keeping `set +o pipefail` only around `yes | sdkmanager --licenses`), single-pass webapp zipping, single `cap sync` in Android job, and dynamic `generate_release_notes: true`.
 - [x] Clean repository hygiene: update `.gitignore` (`temp-shots/`, `store-assets/temp_*.svg`, `.vscode/`, `.idea/`, `Thumbs.db`, `store-assets/*.zip`) and remove committed release ZIPs (`store-assets/laya-webapp-v0.4.1.zip`–`v0.4.6.zip`), rejected icon alternatives (`store-assets/icon-alternatives/*`), unreferenced `docs/screenshots/laya-snapgrid-v0.3.0.png`, and duplicate intermediate `store-assets/screenshots/*.svg` files.
 
-### PR 2: Core Gameplay Engine, Reliability & Performance (`audit/2-engine-perf-tests`)
-- [ ] Modularize monolithic `src/game.js` into focused ES modules (board/rules, spawner, scoring/cadence, storage, audio, particles, renderer/input).
-- [ ] Migrate drag-and-drop to Pointer Events with pointer capture and immediate `finishDrag()` state reset on cancel/blur/visibility loss.
-- [ ] Guard against race conditions via `pendingGameOverTimeout` cancellation and `isGameOver` state guards.
-- [ ] Fix Hard-mode piece spawning to ensure strictly positive spawn weights for eligible pieces.
-- [ ] Fix Undo cadence timer resurrection bug and color bag drain / refill edge cases.
-- [ ] Fix tie-score new-record detection bug.
-- [ ] Add schema-validated `localStorage` persistence with safe fallbacks for corrupted or partial payloads.
-- [ ] Eliminate XSS risk by replacing `innerHTML` with `textContent` / safe DOM construction for dynamic values.
-- [ ] Animate cadence meter with GPU-composited `transform: scaleX()` instead of layout-thrashing width changes.
-- [ ] Eliminate forced synchronous reflows in `handleLineClears`.
-- [ ] Throttle drag updates with `requestAnimationFrame` and optimize preview clearing to `O(K)` dirty-cell tracking.
-- [ ] Normalize particle physics with frame `dt` clamping so animation speed is refresh-rate independent.
-- [ ] Schedule Web Audio notes on `ctx.currentTime` and suspend/resume `AudioContext` on `visibilitychange`.
-- [ ] Add comprehensive unit tests and micro-benchmarks for engine rules, scoring, spawning, and undo.
+### PR 2: Core Gameplay Engine, Reliability & Performance (`audit/2-engine-modular-perf`)
+- [x] Modularize monolithic `src/game.js` into focused ES modules (`src/engine/board.js`, `src/engine/bag.js`, `src/engine/scoring.js`, `src/storage.js`, `src/audio.js`, `src/particles.js`, `src/game.js`).
+- [x] Migrate drag-and-drop to Pointer Events with pointer capture and immediate `finishDrag()` state reset on cancel/blur/visibility loss.
+- [x] Guard against race conditions via `pendingGameOverTimeout` cancellation and `isGameOver` state guards.
+- [x] Fix Hard-mode piece spawning to ensure strictly positive spawn weights for eligible pieces (`getFittingActivePieces`).
+- [x] Fix Undo cadence timer resurrection bug and color bag drain / refill edge cases (`ColorBag`).
+- [x] Fix tie-score new-record detection bug (`isNewHighScore`).
+- [x] Add schema-validated `localStorage` persistence (`SCHEMA_VERSION = 1`) with safe fallbacks for corrupted or partial payloads and `QuotaExceededError` retry.
+- [x] Eliminate XSS risk by replacing all `innerHTML` sinks with `textContent` / safe DOM construction for dynamic values.
+- [x] Animate cadence meter with GPU-composited `transform: scaleX()` instead of layout-thrashing width changes.
+- [x] Eliminate forced synchronous reflows in `handleLineClears` and `startDrag` via cached board geometry.
+- [x] Throttle drag updates with `requestAnimationFrame` and optimize preview clearing to `O(K)` dirty-cell tracking (`activePreviewIndices`).
+- [x] Normalize particle physics with frame `dt` clamping, 250-particle cap, swap-and-pop removal, and debounced resize so animation speed is refresh-rate independent.
+- [x] Schedule Web Audio notes on `ctx.currentTime` with node cleanup in `osc.onended` and suspend/resume `AudioContext` on `visibilitychange`.
+- [x] Add comprehensive unit tests (`tests/engine-board.test.js`, `tests/engine-bag.test.js`, `tests/engine-scoring.test.js`, `tests/storage.test.js`) and micro-benchmarks (`scripts/bench-engine.mjs`).
 
 ### PR 3: Accessibility, Localization, UX & Responsive Layout (`audit/3-a11y-i18n-ux`)
 - [ ] Harden modals with `inert` background handling, `role="dialog"`, `aria-modal="true"`, focus trap, and `Escape` key dismissal.

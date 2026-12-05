@@ -155,6 +155,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          CREATE_RELEASE: ${{ inputs.create_release }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_B64" ] && [ -n "$ANDROID_STORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             KEYSTORE_PATH="${RUNNER_TEMP}/laya-release.keystore"
@@ -163,12 +165,12 @@ jobs:
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "keystore_path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
             echo "Release signing configured."
-          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "Error: Tagged release '${GITHUB_REF}' requires ANDROID_KEYSTORE_B64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD secrets." >&2
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]] || [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$CREATE_RELEASE" == "true" ]]; then
+            echo "Error: Release build ('${GITHUB_EVENT_NAME}' / '${GITHUB_REF}') requires ANDROID_KEYSTORE_B64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD secrets." >&2
             exit 1
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "Signing secrets not configured on non-tag push; falling back to debug APK build."
+            echo "Signing secrets not configured on non-release build; falling back to debug APK build."
           fi
 
       - name: Build Signed Android Release APK & AAB

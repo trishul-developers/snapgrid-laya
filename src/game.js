@@ -2643,9 +2643,10 @@ window.addEventListener('DOMContentLoaded', () => {
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1')
   ) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloading) return;
+      if (!hadController || reloading) return;
       reloading = true;
       window.location.reload();
     });

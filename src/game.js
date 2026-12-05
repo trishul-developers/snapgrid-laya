@@ -64,6 +64,8 @@ class BlockGame {
     this.tray = [];
     this.colorBag = new ColorBag([], PALETTE_COLOR_KEYS);
     this.score = 0;
+    this.displayedScore = 0;
+    this.scoreAnimRafId = null;
     this.bestScore = 0;
     this.comboStreak = 0;
     this.graceDrops = 0;
@@ -252,9 +254,7 @@ class BlockGame {
         this.mode === 'easy' ? this.t('easy_mode') : this.t('hard_mode');
     }
 
-    if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.formatNumber(this.score);
-    }
+    this.animateScoreTo(this.score, true);
     if (this.bestScoreEl) {
       this.bestScoreEl.textContent = this.formatNumber(this.bestScore);
     }
@@ -385,7 +385,7 @@ class BlockGame {
     document.body.setAttribute('data-theme', theme);
     const metaColor = document.getElementById('meta-theme-color');
     if (metaColor) {
-      metaColor.content = theme === 'dark' ? '#090D16' : '#F8F9FB';
+      metaColor.content = theme === 'dark' ? '#0B1220' : '#F8FAFC';
     }
     const segLight = document.getElementById('seg-theme-light');
     const segDark = document.getElementById('seg-theme-dark');
@@ -589,9 +589,7 @@ class BlockGame {
       this.refillFullTray();
     }
 
-    if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.formatNumber(this.score);
-    }
+    this.animateScoreTo(this.score, true);
     this.updateBestScoreDisplay();
     this.updateBadges();
 
@@ -606,6 +604,7 @@ class BlockGame {
 
     // Build Board Grid DOM with DocumentFragment
     this.boardEl.className = `grid-container grid-${this.gridSize}`;
+    this.updateLayaBoardAura();
     const boardFrag = document.createDocumentFragment();
     for (let r = 0; r < this.gridSize; r++) {
       for (let c = 0; c < this.gridSize; c++) {
@@ -690,6 +689,7 @@ class BlockGame {
         const idx = r * this.gridSize + c;
         const cell = cells[idx];
         if (!cell) continue;
+        cell.style.removeProperty('--clear-delay');
         if (this.board[r][c] === 1) {
           cell.className = 'board-cell filled';
           const cellVal = this.boardColors[r] && this.boardColors[r][c];
@@ -806,9 +806,7 @@ class BlockGame {
     this.cadenceRemaining = previous.cadenceRemaining;
     this.cadenceActive = previous.cadenceActive;
 
-    if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.formatNumber(this.score);
-    }
+    this.animateScoreTo(this.score, true);
     const pct =
       this.cadenceActive && this.cadenceRemaining > 0
         ? Math.max(0, Math.min(100, (this.cadenceRemaining / this.cadenceDuration) * 100))
@@ -1599,11 +1597,24 @@ class BlockGame {
     this.tray[slotIdx] = null;
     this.renderBoard();
 
+    this.score += addedScore;
+
     const { fullRows, fullCols } = findFullLines(this.board);
     const linesCleared = fullRows.length + fullCols.length;
+    let clearWaveDelay = 0;
 
     if (linesCleared > 0) {
-      this.handleLineClears(fullRows, fullCols, linesCleared, geom);
+      const originCenter = {
+        row: targetRow + (piece.matrix.length - 1) / 2,
+        col: targetCol + (piece.matrix[0].length - 1) / 2,
+      };
+      clearWaveDelay = this.handleLineClears(
+        fullRows,
+        fullCols,
+        linesCleared,
+        geom,
+        originCenter
+      );
     } else {
       const nextCombo = advanceComboState(
         0,
@@ -1615,11 +1626,7 @@ class BlockGame {
       this.graceDrops = nextCombo.graceDrops;
       this.maxCombo = nextCombo.maxCombo;
       this.updateBadges();
-    }
-
-    this.score += addedScore;
-    if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.formatNumber(this.score);
+      this.animateScoreTo(this.score);
     }
 
     if (this.mode === 'easy') {
@@ -1642,10 +1649,16 @@ class BlockGame {
       if (isGameOver(this.board, this.tray)) {
         this.triggerGameOver();
       }
-    }, 320);
+    }, 320 + clearWaveDelay);
   }
 
-  handleLineClears(fullRows, fullCols, totalLines, geom = this.cachedGridGeometry) {
+  handleLineClears(
+    fullRows,
+    fullCols,
+    totalLines,
+    geom = this.cachedGridGeometry,
+    originCenter = null
+  ) {
     const nextCombo = advanceComboState(
       totalLines,
       this.comboStreak,
@@ -1659,9 +1672,7 @@ class BlockGame {
 
     const lineClearTotalPts = calculateLineClearPoints(totalLines, this.comboStreak);
     this.score += lineClearTotalPts;
-    if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.formatNumber(this.score);
-    }
+    this.animateScoreTo(this.score);
 
     sound.lineClear(totalLines, this.comboStreak);
     if (totalLines > 1 || this.comboStreak > 1) {
@@ -1702,10 +1713,25 @@ class BlockGame {
       }
     }
 
+    const originRow =
+      originCenter && Number.isFinite(originCenter.row)
+        ? originCenter.row
+        : (this.gridSize - 1) / 2;
+    const originCol =
+      originCenter && Number.isFinite(originCenter.col)
+        ? originCenter.col
+        : (this.gridSize - 1) / 2;
+    const reduceMotion = this.prefersReducedMotion();
+    let maxDelay = 0;
+
     for (let i = 0; i < clearedCoords.length; i++) {
       const [r, c] = clearedCoords[i];
       const cell = cells[r * this.gridSize + c];
       if (cell) {
+        const dist = Math.abs(r - originRow) + Math.abs(c - originCol);
+        const delayMs = reduceMotion ? 0 : Math.min(Math.round(dist * 22), 180);
+        if (delayMs > maxDelay) maxDelay = delayMs;
+        cell.style.setProperty('--clear-delay', `${delayMs}ms`);
         cell.classList.add('clearing');
       }
       const center = this.getCellCenterCoords(r, c, g);
@@ -1735,7 +1761,9 @@ class BlockGame {
     this.lineClearTimeout = setTimeout(() => {
       this.lineClearTimeout = null;
       this.renderBoard();
-    }, 280);
+    }, 280 + maxDelay);
+
+    return maxDelay;
   }
 
   /* ----------------------------------------------------------------------
@@ -1757,6 +1785,74 @@ class BlockGame {
     setTimeout(() => el.remove(), 850);
   }
 
+  prefersReducedMotion() {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  animateScoreTo(targetScore, immediate = false) {
+    if (this.scoreAnimRafId !== null) {
+      cancelAnimationFrame(this.scoreAnimRafId);
+      this.scoreAnimRafId = null;
+    }
+
+    const startScore = this.displayedScore;
+    if (
+      immediate ||
+      !this.currentScoreEl ||
+      targetScore <= startScore ||
+      this.prefersReducedMotion() ||
+      typeof requestAnimationFrame !== 'function'
+    ) {
+      this.displayedScore = targetScore;
+      if (this.currentScoreEl) {
+        this.currentScoreEl.textContent = this.formatNumber(targetScore);
+      }
+      return;
+    }
+
+    const duration = 200;
+    const startTime = performance.now();
+    const delta = targetScore - startScore;
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, Math.max(0, elapsed / duration));
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = progress >= 1 ? targetScore : Math.round(startScore + delta * eased);
+
+      this.displayedScore = current;
+      if (this.currentScoreEl) {
+        this.currentScoreEl.textContent = this.formatNumber(current);
+      }
+
+      if (progress < 1) {
+        this.scoreAnimRafId = requestAnimationFrame(step);
+      } else {
+        this.scoreAnimRafId = null;
+      }
+    };
+
+    this.scoreAnimRafId = requestAnimationFrame(step);
+  }
+
+  updateLayaBoardAura() {
+    if (!this.boardEl) return;
+    this.boardEl.classList.remove('laya-tier-1', 'laya-tier-2', 'laya-tier-3');
+    if (this.cadenceActive && this.cadenceRemaining > 0) {
+      if (this.speedMultiplier >= 3) {
+        this.boardEl.classList.add('laya-tier-3');
+      } else if (this.speedMultiplier === 2) {
+        this.boardEl.classList.add('laya-tier-2');
+      } else {
+        this.boardEl.classList.add('laya-tier-1');
+      }
+    }
+  }
+
   updateBadges() {
     if (this.comboBadgeEl) {
       if (this.comboStreak >= 2) {
@@ -1775,6 +1871,8 @@ class BlockGame {
         this.speedBadgeEl.classList.remove('active');
       }
     }
+
+    this.updateLayaBoardAura();
   }
 
   /* ----------------------------------------------------------------------
@@ -1788,6 +1886,7 @@ class BlockGame {
     this.cadenceActive = false;
     this.cadenceHiddenAt = null;
     this.setCadenceBarProgress(0, true);
+    this.updateLayaBoardAura();
   }
 
   startCadenceTimer() {
@@ -1801,6 +1900,7 @@ class BlockGame {
       Math.min(100, (this.cadenceRemaining / this.cadenceDuration) * 100)
     );
     this.setCadenceBarProgress(pct, true);
+    this.updateLayaBoardAura();
     this.lastFrameTime = performance.now();
     this.cadenceRafId = requestAnimationFrame((t) => this.tickCadence(t));
   }
@@ -1862,12 +1962,29 @@ class BlockGame {
     const goMaxCombo = document.getElementById('go-max-combo');
     const goSpeedPeak = document.getElementById('go-speed-peak');
     const goNewRecord = document.getElementById('go-new-record');
+    const goDeltaPill = document.getElementById('go-delta-pill');
 
     if (goScore) goScore.textContent = this.formatNumber(this.score);
     if (goLines) goLines.textContent = this.formatNumber(this.totalLines);
     if (goMaxCombo) goMaxCombo.textContent = `x${this.maxCombo}`;
     if (goSpeedPeak) goSpeedPeak.textContent = `x${this.speedPeak}`;
-    if (goNewRecord) {
+    if (goDeltaPill) {
+      if (goNewRecord) goNewRecord.style.display = 'none';
+      if (isNewRecord) {
+        goDeltaPill.textContent = this.t('new_record');
+        goDeltaPill.className = 'delta-pill is-record';
+        goDeltaPill.hidden = false;
+      } else if (this.bestScore > this.score && this.score > 0) {
+        const diff = this.bestScore - this.score;
+        goDeltaPill.textContent = `${this.formatNumber(diff)} to beat ${this.t('best_score')}`;
+        goDeltaPill.className = 'delta-pill';
+        goDeltaPill.hidden = false;
+      } else {
+        goDeltaPill.textContent = '';
+        goDeltaPill.className = 'delta-pill';
+        goDeltaPill.hidden = true;
+      }
+    } else if (goNewRecord) {
       goNewRecord.style.display = isNewRecord ? 'inline-block' : 'none';
     }
 

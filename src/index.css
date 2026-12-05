@@ -87,6 +87,10 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
     /* Main App Layout Shell */
     #app-container {
       display: flex;

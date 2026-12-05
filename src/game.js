@@ -27,6 +27,7 @@ import {
   calculatePlacementPoints,
 } from './engine/scoring.js';
 import {
+  STORAGE_KEYS,
   clearSavedGameState as clearStoredGameState,
   getLeaderboard as readLeaderboard,
   loadLanguage,
@@ -112,13 +113,20 @@ class BlockGame {
     this.floatingLayerEl = document.getElementById('floating-layer');
     this.headerGridTagEl = document.getElementById('header-grid-tag');
     this.headerModeTextEl = document.getElementById('header-mode-text');
-    this.gameOverRestartEl = document.getElementById('btn-gameover-restart');
     this.gameoverBannerEl = document.getElementById('gameover-banner');
     this.undoButtonEl = document.getElementById('btn-undo');
     this.undoContainerEl = document.getElementById('undo-bar-container');
     this.settingsTopActionsEl = document.getElementById('settings-top-actions');
     this.tutorialHintEl = document.getElementById('tutorial-hint-overlay');
-    this.tutorialDismissed = false;
+    this.appContainerEl = document.getElementById('app-container');
+    this.srAnnouncerEl = document.getElementById('sr-announcer');
+    this.tutorialSeen = this.loadTutorialSeen();
+    this.tutorialDismissed = this.tutorialSeen;
+    this.activeModalEl = null;
+    this.previousFocusEl = null;
+    this.kbdSelectedSlot = null;
+    this.kbdCursorRow = 0;
+    this.kbdCursorCol = 0;
     this.stagedSettings = null;
     this.initialSettingsSnapshot = null;
     this.pendingConfirmAction = null;
@@ -155,11 +163,62 @@ class BlockGame {
     return key;
   }
 
+  loadTutorialSeen() {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.TUTORIAL_SEEN) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  markTutorialSeen() {
+    this.tutorialSeen = true;
+    try {
+      localStorage.setItem(STORAGE_KEYS.TUTORIAL_SEEN, '1');
+    } catch {
+      // Ignore storage write failures
+    }
+  }
+
+  announce(message) {
+    if (!this.srAnnouncerEl || !message) return;
+    this.srAnnouncerEl.textContent = '';
+    requestAnimationFrame(() => {
+      if (this.srAnnouncerEl) {
+        this.srAnnouncerEl.textContent = message;
+      }
+    });
+  }
+
+  formatNumber(value) {
+    try {
+      return new Intl.NumberFormat(this.currentLang || 'en').format(value);
+    } catch {
+      return Number(value).toLocaleString();
+    }
+  }
+
+  formatDate(item) {
+    if (item && typeof item.timestamp === 'number' && Number.isFinite(item.timestamp)) {
+      try {
+        return new Intl.DateTimeFormat(this.currentLang || 'en', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }).format(new Date(item.timestamp));
+      } catch {
+        // Fallback to stored date string
+      }
+    }
+    return (item && item.date) || '';
+  }
+
   setLanguage(langCode, persist = true) {
     if (!TRANSLATIONS[langCode]) {
       langCode = 'en';
     }
     this.currentLang = langCode;
+    document.documentElement.lang = langCode;
     if (persist) {
       saveLanguage(localStorage, langCode);
     }
@@ -191,6 +250,13 @@ class BlockGame {
     if (this.headerModeTextEl) {
       this.headerModeTextEl.textContent =
         this.mode === 'easy' ? this.t('easy_mode') : this.t('hard_mode');
+    }
+
+    if (this.currentScoreEl) {
+      this.currentScoreEl.textContent = this.formatNumber(this.score);
+    }
+    if (this.bestScoreEl) {
+      this.bestScoreEl.textContent = this.formatNumber(this.bestScore);
     }
 
     this.updateBadges();
@@ -297,7 +363,7 @@ class BlockGame {
     if (result.bestScore > this.bestScore) {
       this.bestScore = result.bestScore;
       if (this.bestScoreEl) {
-        this.bestScoreEl.textContent = this.bestScore.toLocaleString();
+        this.bestScoreEl.textContent = this.formatNumber(this.bestScore);
       }
     }
     return result.isNewRecord;
@@ -307,7 +373,7 @@ class BlockGame {
     const list = this.getLeaderboard();
     this.bestScore = list.length > 0 ? list[0].score : 0;
     if (this.bestScoreEl) {
-      this.bestScoreEl.textContent = this.bestScore.toLocaleString();
+      this.bestScoreEl.textContent = this.formatNumber(this.bestScore);
     }
   }
 
@@ -348,7 +414,9 @@ class BlockGame {
     }
 
     document.querySelectorAll('.palette-card').forEach((card) => {
-      card.classList.toggle('active', card.dataset.palette === palKey);
+      const isSelected = card.dataset.palette === palKey;
+      card.classList.toggle('active', isSelected);
+      card.setAttribute('aria-pressed', String(isSelected));
     });
 
     this.renderBoard();
@@ -433,10 +501,13 @@ class BlockGame {
     };
   }
 
-  setCadenceBarProgress(pct) {
+  setCadenceBarProgress(pct, updateAria = false) {
     if (!this.cadenceBarEl) return;
-    const scale = Math.max(0, Math.min(1, pct / 100));
-    this.cadenceBarEl.style.transform = `scaleX(${scale})`;
+    const clamped = Math.max(0, Math.min(100, pct));
+    this.cadenceBarEl.style.transform = `scaleX(${clamped / 100})`;
+    if (updateAria) {
+      this.cadenceBarEl.setAttribute('aria-valuenow', String(Math.round(clamped)));
+    }
   }
 
   cancelReturnAnimation() {
@@ -479,13 +550,16 @@ class BlockGame {
     this.draggedPiece = null;
     this.draggedSlotIndex = null;
     this.activePointerId = null;
+    this.clearKeyboardSelection();
     this.activePreviewIndices.length = 0;
 
-    if (this.gameOverRestartEl) this.gameOverRestartEl.hidden = true;
+    if (this.trayEl) this.trayEl.hidden = false;
     if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = true;
     if (forceFresh) {
       this.undoState = null;
-      this.tutorialDismissed = false;
+      if (!this.tutorialSeen) {
+        this.tutorialDismissed = false;
+      }
     }
 
     let resumed = false;
@@ -496,7 +570,7 @@ class BlockGame {
     this.cadenceRemaining = 0;
     this.cadenceActive = false;
     this.cadenceHiddenAt = null;
-    this.setCadenceBarProgress(0);
+    this.setCadenceBarProgress(0, true);
 
     if (!resumed) {
       this.board = createBoard(this.gridSize);
@@ -516,7 +590,7 @@ class BlockGame {
     }
 
     if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.score.toLocaleString();
+      this.currentScoreEl.textContent = this.formatNumber(this.score);
     }
     this.updateBestScoreDisplay();
     this.updateBadges();
@@ -563,7 +637,7 @@ class BlockGame {
   }
 
   showTutorialHint() {
-    if (this.tutorialDismissed) return;
+    if (this.tutorialSeen || this.tutorialDismissed) return;
     if (this.score > 0) return;
     const hasPiecesOnBoard =
       this.board && this.board.some((row) => row.some((cell) => cell === 1));
@@ -574,14 +648,13 @@ class BlockGame {
     if (this.tutorialHintEl) {
       this.tutorialHintEl.classList.add('visible');
       this.tutorialHintEl.classList.remove('fade-out');
-      window.addEventListener('pointerdown', () => this.dismissTutorialHint(), {
-        once: true,
-        passive: true,
-      });
     }
   }
 
-  dismissTutorialHint(immediate = false) {
+  dismissTutorialHint(immediate = false, persist = false) {
+    if (persist) {
+      this.markTutorialSeen();
+    }
     if (!this.tutorialHintEl) {
       this.tutorialHintEl = document.getElementById('tutorial-hint-overlay');
     }
@@ -696,6 +769,7 @@ class BlockGame {
       return;
     }
 
+    this.clearKeyboardSelection();
     this.stopCadenceTimer();
 
     if (this.lineClearTimeout !== null) {
@@ -733,13 +807,13 @@ class BlockGame {
     this.cadenceActive = previous.cadenceActive;
 
     if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.score.toLocaleString();
+      this.currentScoreEl.textContent = this.formatNumber(this.score);
     }
     const pct =
       this.cadenceActive && this.cadenceRemaining > 0
         ? Math.max(0, Math.min(100, (this.cadenceRemaining / this.cadenceDuration) * 100))
         : 0;
-    this.setCadenceBarProgress(pct);
+    this.setCadenceBarProgress(pct, true);
     if (this.cadenceActive && this.cadenceRemaining > 0) {
       this.startCadenceTimer();
     }
@@ -894,25 +968,30 @@ class BlockGame {
 
     const onPointerCancel = (e) => {
       if (!this.isDragging || e.pointerId !== this.activePointerId) return;
-      if (this.dragRafId !== null) {
-        cancelAnimationFrame(this.dragRafId);
-        this.dragRafId = null;
-      }
       this.finishDrag(true);
     };
 
     this.trayEl.addEventListener('pointerdown', onPointerDown);
+    this.trayEl.addEventListener('lostpointercapture', onPointerCancel);
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
     window.addEventListener('blur', () => {
       if (this.isDragging) {
-        if (this.dragRafId !== null) {
-          cancelAnimationFrame(this.dragRafId);
-          this.dragRafId = null;
-        }
         this.finishDrag(true);
       }
+    });
+
+    // Global keyboard controls (modal focus trap, Escape, and keyboard board play)
+    document.addEventListener('keydown', (e) => this.handleKeyDown(e));
+
+    // Backdrop-click dismissal on all modals
+    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop && backdrop === this.activeModalEl) {
+          this.dismissActiveModal();
+        }
+      });
     });
 
     // Header interactive controls
@@ -956,14 +1035,6 @@ class BlockGame {
       this.undoButtonEl.addEventListener('click', () => this.undoLastMove());
     }
 
-    if (this.gameOverRestartEl) {
-      this.gameOverRestartEl.addEventListener('click', () => {
-        if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = true;
-        this.clearSavedGameState();
-        this.resetGame(true);
-      });
-    }
-
     const btnBannerRestart = document.getElementById('btn-banner-restart');
     if (btnBannerRestart) {
       btnBannerRestart.addEventListener('click', () => {
@@ -981,9 +1052,7 @@ class BlockGame {
     window.addEventListener('popstate', () => {
       const gameOverModal = document.getElementById('modal-gameover');
       if (this.isGameOver && gameOverModal && gameOverModal.classList.contains('open')) {
-        this.hideModals();
-        if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = false;
-        if (this.gameOverRestartEl) this.gameOverRestartEl.hidden = true;
+        this.viewBoardAfterGameOver();
       }
     });
 
@@ -1164,10 +1233,6 @@ class BlockGame {
       if (document.visibilityState === 'hidden') {
         sound.suspend();
         if (this.isDragging) {
-          if (this.dragRafId !== null) {
-            cancelAnimationFrame(this.dragRafId);
-            this.dragRafId = null;
-          }
           this.finishDrag(true);
         }
         if (this.cadenceActive) {
@@ -1188,7 +1253,7 @@ class BlockGame {
             this.cadenceRemaining = 0;
             this.cadenceActive = false;
             this.speedMultiplier = 1;
-            this.setCadenceBarProgress(0);
+            this.setCadenceBarProgress(0, true);
             this.updateBadges();
           } else {
             this.startCadenceTimer();
@@ -1205,8 +1270,9 @@ class BlockGame {
     const piece = this.tray[slotIdx];
     if (!piece) return;
 
+    this.clearKeyboardSelection();
     this.cancelReturnAnimation();
-    this.dismissTutorialHint();
+    this.dismissTutorialHint(false, true);
 
     this.isDragging = true;
     this.isTouchDrag = !!isTouch;
@@ -1372,7 +1438,7 @@ class BlockGame {
       const idx = this.activePreviewIndices[i];
       const cell = cells[idx];
       if (!cell) continue;
-      cell.classList.remove('ghost', 'line-preview');
+      cell.classList.remove('ghost', 'line-preview', 'kbd-cursor');
       cell.style.color = '';
       const r = Math.floor(idx / this.gridSize);
       const c = idx % this.gridSize;
@@ -1384,6 +1450,10 @@ class BlockGame {
   }
 
   finishDrag(cancelled = false) {
+    if (this.dragRafId !== null) {
+      cancelAnimationFrame(this.dragRafId);
+      this.dragRafId = null;
+    }
     if (!this.isDragging || !this.draggedPiece) return;
 
     const { targetRow, targetCol } = this.getGridTargetCoords();
@@ -1478,6 +1548,7 @@ class BlockGame {
       this.lineClearTimeout = null;
     }
 
+    this.dismissTutorialHint(false, true);
     this.undoState = this.mode === 'easy' ? this.captureUndoState() : null;
     this.updateUndoButton();
 
@@ -1548,7 +1619,7 @@ class BlockGame {
 
     this.score += addedScore;
     if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.score.toLocaleString();
+      this.currentScoreEl.textContent = this.formatNumber(this.score);
     }
 
     if (this.mode === 'easy') {
@@ -1589,7 +1660,7 @@ class BlockGame {
     const lineClearTotalPts = calculateLineClearPoints(totalLines, this.comboStreak);
     this.score += lineClearTotalPts;
     if (this.currentScoreEl) {
-      this.currentScoreEl.textContent = this.score.toLocaleString();
+      this.currentScoreEl.textContent = this.formatNumber(this.score);
     }
 
     sound.lineClear(totalLines, this.comboStreak);
@@ -1652,6 +1723,12 @@ class BlockGame {
       `+${lineClearTotalPts} (${totalLines} ${this.t('lines_cleared')}${comboText})`
     );
 
+    const srCombo =
+      this.comboStreak > 1 ? `, ${this.t('combo')} x${this.comboStreak}` : '';
+    this.announce(
+      `${totalLines} ${this.t('lines_cleared')}, +${this.formatNumber(lineClearTotalPts)}${srCombo}`
+    );
+
     this.updateBadges();
     clearLines(this.board, this.boardColors, fullRows, fullCols);
 
@@ -1710,6 +1787,7 @@ class BlockGame {
     }
     this.cadenceActive = false;
     this.cadenceHiddenAt = null;
+    this.setCadenceBarProgress(0, true);
   }
 
   startCadenceTimer() {
@@ -1718,6 +1796,11 @@ class BlockGame {
       this.cadenceRafId = null;
     }
     this.cadenceActive = true;
+    const pct = Math.max(
+      0,
+      Math.min(100, (this.cadenceRemaining / this.cadenceDuration) * 100)
+    );
+    this.setCadenceBarProgress(pct, true);
     this.lastFrameTime = performance.now();
     this.cadenceRafId = requestAnimationFrame((t) => this.tickCadence(t));
   }
@@ -1729,7 +1812,7 @@ class BlockGame {
       this.cadenceRafId = null;
       this.speedMultiplier = 1;
       this.updateBadges();
-      this.setCadenceBarProgress(0);
+      this.setCadenceBarProgress(0, true);
       return;
     }
 
@@ -1743,7 +1826,7 @@ class BlockGame {
       this.cadenceRafId = null;
       this.speedMultiplier = 1;
       this.updateBadges();
-      this.setCadenceBarProgress(0);
+      this.setCadenceBarProgress(0, true);
       return;
     }
 
@@ -1761,11 +1844,11 @@ class BlockGame {
   triggerGameOver() {
     if (this.isGameOver) return;
     this.isGameOver = true;
+    this.clearKeyboardSelection();
     this.stopCadenceTimer();
     if (this.isDragging) {
       this.finishDrag(true);
     }
-    if (this.gameOverRestartEl) this.gameOverRestartEl.hidden = true;
     if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = true;
     this.clearSavedGameState();
     this.updateUndoButton();
@@ -1780,31 +1863,33 @@ class BlockGame {
     const goSpeedPeak = document.getElementById('go-speed-peak');
     const goNewRecord = document.getElementById('go-new-record');
 
-    if (goScore) goScore.textContent = this.score.toLocaleString();
-    if (goLines) goLines.textContent = String(this.totalLines);
+    if (goScore) goScore.textContent = this.formatNumber(this.score);
+    if (goLines) goLines.textContent = this.formatNumber(this.totalLines);
     if (goMaxCombo) goMaxCombo.textContent = `x${this.maxCombo}`;
     if (goSpeedPeak) goSpeedPeak.textContent = `x${this.speedPeak}`;
     if (goNewRecord) {
       goNewRecord.style.display = isNewRecord ? 'inline-block' : 'none';
     }
 
+    this.announce(
+      `${this.t('game_over')}. ${this.t('final_score')}: ${this.formatNumber(this.score)}`
+    );
+
     if (!window.history.state || !window.history.state.layaGameOver) {
       window.history.pushState({ layaGameOver: true }, '', window.location.href);
     }
-    const modal = document.getElementById('modal-gameover');
-    if (modal) modal.classList.add('open');
+    this.openModal(document.getElementById('modal-gameover'));
   }
 
   viewBoardAfterGameOver() {
     this.hideModals();
+    if (this.trayEl) this.trayEl.hidden = true;
     if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = false;
-    if (this.gameOverRestartEl) this.gameOverRestartEl.hidden = true;
   }
 
   showStatsAfterReview() {
     if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = true;
-    const modal = document.getElementById('modal-gameover');
-    if (modal) modal.classList.add('open');
+    this.openModal(document.getElementById('modal-gameover'));
   }
 
   showLeaderboardModal() {
@@ -1813,8 +1898,7 @@ class BlockGame {
       btn.classList.toggle('active', btn.dataset.tab === currentTabKey);
     });
     this.renderLeaderboardList(currentTabKey);
-    const modal = document.getElementById('modal-leaderboard');
-    if (modal) modal.classList.add('open');
+    this.openModal(document.getElementById('modal-leaderboard'));
   }
 
   renderLeaderboardList(key) {
@@ -1848,17 +1932,17 @@ class BlockGame {
 
       const scoreEl = document.createElement('div');
       scoreEl.className = 'leaderboard-score';
-      scoreEl.textContent = item.score.toLocaleString();
+      scoreEl.textContent = this.formatNumber(item.score);
 
       const metaEl = document.createElement('div');
       metaEl.className = 'leaderboard-meta';
 
       const comboSpan = document.createElement('span');
-      comboSpan.textContent = `${this.t('combo')}: x${item.maxCombo}`;
+      comboSpan.textContent = `${this.t('combo')}: x${this.formatNumber(item.maxCombo)}`;
       const linesSpan = document.createElement('span');
-      linesSpan.textContent = `${this.t('lines_cleared')}: ${item.lines}`;
+      linesSpan.textContent = `${this.t('lines_cleared')}: ${this.formatNumber(item.lines)}`;
       const dateSpan = document.createElement('span');
-      dateSpan.textContent = item.date;
+      dateSpan.textContent = this.formatDate(item);
 
       metaEl.append(comboSpan, linesSpan, dateSpan);
       detailsEl.append(scoreEl, metaEl);
@@ -1891,8 +1975,7 @@ class BlockGame {
 
     this.renderSettingsDialog();
     this.updateSettingsDirtyState();
-    const modal = document.getElementById('modal-settings');
-    if (modal) modal.classList.add('open');
+    this.openModal(document.getElementById('modal-settings'));
   }
 
   renderSettingsDialog() {
@@ -1937,7 +2020,9 @@ class BlockGame {
     if (switchVibrate) switchVibrate.checked = staged.vibrate;
 
     document.querySelectorAll('.palette-card').forEach((card) => {
-      card.classList.toggle('active', card.dataset.palette === staged.palette);
+      const isSelected = card.dataset.palette === staged.palette;
+      card.classList.toggle('active', isSelected);
+      card.setAttribute('aria-pressed', String(isSelected));
     });
 
     for (const cat of PALETTE_COLOR_KEYS) {
@@ -2106,7 +2191,7 @@ class BlockGame {
         this.initialSettingsSnapshot = null;
         this.updateSettingsDirtyState();
       };
-      document.getElementById('modal-confirm').classList.add('open');
+      this.openModal(document.getElementById('modal-confirm'));
     }
   }
 
@@ -2119,12 +2204,116 @@ class BlockGame {
     if (seg12) seg12.classList.toggle('active', this.gridSize === 12);
   }
 
+  /* ----------------------------------------------------------------------
+     Accessible Modals (inert, focus trap, Escape, backdrop dismissal)
+     ---------------------------------------------------------------------- */
+  getFocusableElements(container) {
+    if (!container) return [];
+    const selector =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+    return Array.from(container.querySelectorAll(selector)).filter((el) => {
+      if (el.hidden || el.closest('[hidden]')) return false;
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+  }
+
+  openModal(modalEl) {
+    if (!modalEl) return;
+    this.clearKeyboardSelection();
+
+    if (!this.activeModalEl && document.activeElement instanceof HTMLElement) {
+      this.previousFocusEl = document.activeElement;
+    }
+
+    if (this.appContainerEl) {
+      this.appContainerEl.inert = true;
+    }
+
+    document.querySelectorAll('.modal-backdrop').forEach((m) => {
+      if (m !== modalEl) {
+        m.inert = true;
+      }
+    });
+
+    modalEl.inert = false;
+    modalEl.classList.add('open');
+    this.activeModalEl = modalEl;
+
+    const dialog = modalEl.querySelector('.m3-dialog') || modalEl;
+    const focusables = this.getFocusableElements(dialog);
+    const target = focusables[0] || dialog;
+    requestAnimationFrame(() => {
+      if (target && typeof target.focus === 'function') {
+        target.focus();
+      }
+    });
+  }
+
+  dismissActiveModal() {
+    if (!this.activeModalEl) return;
+    const modalId = this.activeModalEl.id;
+    if (modalId === 'modal-settings') {
+      this.cancelSettings();
+    } else if (modalId === 'modal-confirm') {
+      const cancelCb = this.pendingConfirmCancel;
+      this.pendingConfirmCancel = null;
+      if (cancelCb) cancelCb();
+      this.hideModals();
+    } else if (modalId === 'modal-gameover') {
+      this.viewBoardAfterGameOver();
+    } else {
+      this.hideModals();
+    }
+  }
+
+  trapFocusInModal(e) {
+    if (!this.activeModalEl) return;
+    const dialog = this.activeModalEl.querySelector('.m3-dialog') || this.activeModalEl;
+    const focusables = this.getFocusableElements(dialog);
+    if (focusables.length === 0) {
+      e.preventDefault();
+      dialog.focus();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   hideModals() {
-    document
-      .querySelectorAll('.modal-backdrop')
-      .forEach((m) => m.classList.remove('open'));
+    document.querySelectorAll('.modal-backdrop').forEach((m) => {
+      m.classList.remove('open');
+      m.inert = true;
+    });
+    if (this.appContainerEl) {
+      this.appContainerEl.inert = false;
+    }
+    this.activeModalEl = null;
     this.pendingConfirmAction = null;
     this.pendingConfirmCancel = null;
+
+    if (window.history.state && window.history.state.layaGameOver) {
+      try {
+        window.history.replaceState(null, '', window.location.href);
+      } catch {
+        // Ignore history API restrictions
+      }
+    }
+
+    const restoreEl = this.previousFocusEl;
+    this.previousFocusEl = null;
+    if (restoreEl && restoreEl.isConnected && typeof restoreEl.focus === 'function') {
+      restoreEl.focus();
+    }
   }
 
   promptRestart(title, message) {
@@ -2135,7 +2324,205 @@ class BlockGame {
       this.clearSavedGameState();
       this.resetGame(true);
     };
-    document.getElementById('modal-confirm').classList.add('open');
+    this.openModal(document.getElementById('modal-confirm'));
+  }
+
+  /* ----------------------------------------------------------------------
+     Keyboard Board Play (1-4 select slot, Arrows move, Enter/Space place, Esc cancel)
+     ---------------------------------------------------------------------- */
+  clearKeyboardSelection() {
+    this.kbdSelectedSlot = null;
+    if (this.trayEl) {
+      Array.from(this.trayEl.children).forEach((slot) => {
+        slot.classList.remove('kbd-selected');
+      });
+    }
+    this.clearPreviews();
+  }
+
+  selectKeyboardSlot(slotIdx) {
+    if (slotIdx < 0 || slotIdx >= this.slotCount || !this.tray[slotIdx]) return;
+    const piece = this.tray[slotIdx];
+    this.kbdSelectedSlot = slotIdx;
+
+    if (this.trayEl) {
+      Array.from(this.trayEl.children).forEach((slot, idx) => {
+        slot.classList.toggle('kbd-selected', idx === slotIdx);
+      });
+    }
+
+    const pRows = piece.matrix.length;
+    const pCols = piece.matrix[0].length;
+    let startRow = Math.floor((this.gridSize - pRows) / 2);
+    let startCol = Math.floor((this.gridSize - pCols) / 2);
+
+    if (!canPlacePiece(this.board, piece.matrix, startRow, startCol)) {
+      outer: for (let r = 0; r <= this.gridSize - pRows; r++) {
+        for (let c = 0; c <= this.gridSize - pCols; c++) {
+          if (canPlacePiece(this.board, piece.matrix, r, c)) {
+            startRow = r;
+            startCol = c;
+            break outer;
+          }
+        }
+      }
+    }
+
+    this.kbdCursorRow = Math.max(0, Math.min(this.gridSize - pRows, startRow));
+    this.kbdCursorCol = Math.max(0, Math.min(this.gridSize - pCols, startCol));
+    this.renderKeyboardPreview();
+    sound.pickup();
+  }
+
+  renderKeyboardPreview() {
+    this.clearPreviews();
+    if (this.kbdSelectedSlot === null) return;
+    const piece = this.tray[this.kbdSelectedSlot];
+    if (!piece || !this.boardEl) return;
+
+    const rows = piece.matrix.length;
+    const cols = piece.matrix[0].length;
+    const cells = this.boardEl.children;
+    const pieceColor = this.getPieceColor(piece);
+    const dirtySet = new Set();
+
+    if (canPlacePiece(this.board, piece.matrix, this.kbdCursorRow, this.kbdCursorCol)) {
+      for (let pr = 0; pr < rows; pr++) {
+        for (let pc = 0; pc < cols; pc++) {
+          if (piece.matrix[pr][pc] === 1) {
+            const idx = (this.kbdCursorRow + pr) * this.gridSize + (this.kbdCursorCol + pc);
+            const cell = cells[idx];
+            if (cell) {
+              cell.classList.add('ghost');
+              cell.style.color = pieceColor;
+              cell.style.backgroundColor = pieceColor;
+              dirtySet.add(idx);
+            }
+          }
+        }
+      }
+
+      const { fullRows, fullCols } = findPreviewLines(
+        this.board,
+        piece.matrix,
+        this.kbdCursorRow,
+        this.kbdCursorCol
+      );
+
+      for (let i = 0; i < fullRows.length; i++) {
+        const r = fullRows[i];
+        const rowOffset = r * this.gridSize;
+        for (let c = 0; c < this.gridSize; c++) {
+          const idx = rowOffset + c;
+          const cell = cells[idx];
+          if (cell) {
+            cell.classList.add('line-preview');
+            dirtySet.add(idx);
+          }
+        }
+      }
+
+      for (let i = 0; i < fullCols.length; i++) {
+        const c = fullCols[i];
+        for (let r = 0; r < this.gridSize; r++) {
+          const idx = r * this.gridSize + c;
+          const cell = cells[idx];
+          if (cell) {
+            cell.classList.add('line-preview');
+            dirtySet.add(idx);
+          }
+        }
+      }
+    } else {
+      for (let pr = 0; pr < rows; pr++) {
+        for (let pc = 0; pc < cols; pc++) {
+          if (piece.matrix[pr][pc] === 1) {
+            const r = this.kbdCursorRow + pr;
+            const c = this.kbdCursorCol + pc;
+            if (r >= 0 && r < this.gridSize && c >= 0 && c < this.gridSize) {
+              const idx = r * this.gridSize + c;
+              const cell = cells[idx];
+              if (cell) {
+                cell.classList.add('kbd-cursor');
+                dirtySet.add(idx);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    this.activePreviewIndices = Array.from(dirtySet);
+  }
+
+  handleKeyDown(e) {
+    if (this.activeModalEl) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.dismissActiveModal();
+      } else if (e.key === 'Tab') {
+        this.trapFocusInModal(e);
+      }
+      return;
+    }
+
+    if (this.isGameOver || this.isDragging) return;
+
+    const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+
+    if (e.key >= '1' && e.key <= '4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const slotIdx = parseInt(e.key, 10) - 1;
+      if (slotIdx < this.slotCount && this.tray[slotIdx]) {
+        e.preventDefault();
+        this.selectKeyboardSlot(slotIdx);
+      }
+      return;
+    }
+
+    if (this.kbdSelectedSlot === null) return;
+
+    const piece = this.tray[this.kbdSelectedSlot];
+    if (!piece) {
+      this.clearKeyboardSelection();
+      return;
+    }
+
+    const maxRow = this.gridSize - piece.matrix.length;
+    const maxCol = this.gridSize - piece.matrix[0].length;
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      this.kbdCursorRow = Math.max(0, this.kbdCursorRow - 1);
+      this.renderKeyboardPreview();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.kbdCursorRow = Math.min(maxRow, this.kbdCursorRow + 1);
+      this.renderKeyboardPreview();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      this.kbdCursorCol = Math.max(0, this.kbdCursorCol - 1);
+      this.renderKeyboardPreview();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      this.kbdCursorCol = Math.min(maxCol, this.kbdCursorCol + 1);
+      this.renderKeyboardPreview();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (canPlacePiece(this.board, piece.matrix, this.kbdCursorRow, this.kbdCursorCol)) {
+        const slotIdx = this.kbdSelectedSlot;
+        const row = this.kbdCursorRow;
+        const col = this.kbdCursorCol;
+        this.clearKeyboardSelection();
+        this.placePiece(piece, row, col, slotIdx, this.measureBoardGeometry());
+      } else {
+        sound.snapInvalid();
+        haptics.invalid();
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this.clearKeyboardSelection();
+    }
   }
 
   handleGridSettingChange(size) {

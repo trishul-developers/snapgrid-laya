@@ -81,18 +81,20 @@ npm run dev
 | `node scripts/bench-engine.mjs` | Run engine micro-benchmarks (preview lines, weighted draw, particle swap-and-pop) |
 | `npm run assets:icons` | Regenerate Android launcher mipmaps via headless Chrome (`CHROME_PATH` optional) |
 | `npm run assets:screenshots` | Regenerate store marketing screenshots from `dist/` via headless Chrome |
+| `npm run phonepe:sync-metadata` | Sync localized titles & descriptions from `store-assets/phonepe-metadata.json` (`--cancel-in-review` supported) |
+| `npm run phonepe:sync-metadata:dry` | Validate `store-assets/phonepe-metadata.json` without making network calls |
 
 ### Automated PhonePe Appstore CI Publishing
 
-The release workflow template (`docs/ci/package-and-release.yml`) includes a `publish-phonepe-appstore` job that uploads the signed `Laya-v<version>.apk` to the [PhonePe Appstore](https://www.phonepeappstore.com/apps/puzzle/laya/com.laya.snapgrid/?page=details&id=com.laya.snapgrid) using the official SHA-pinned [`PhonePe/Indus-Flows`](https://github.com/PhonePe/Indus-Flows) action whenever a `v*` tag is pushed or `workflow_dispatch` is run with `create_release=true`.
+The release workflow template (`docs/ci/package-and-release.yml`) includes a `publish-phonepe-appstore` job that syncs localized metadata (cancelling any stale `In Review` submission first) and uploads the signed `Laya-v<version>.apk` to the [PhonePe Appstore](https://www.phonepeappstore.com/apps/puzzle/laya/com.laya.snapgrid/?page=details&id=com.laya.snapgrid) using the official SHA-pinned [`PhonePe/Indus-Flows`](https://github.com/PhonePe/Indus-Flows) action whenever a `v*` tag is pushed or `workflow_dispatch` is run with `create_release=true`.
 
 To enable automated publishing, add the following repository secret under **Settings → Secrets and variables → Actions**:
 
 | Secret | Required For | Description |
 | --- | --- | --- |
-| `INDUS_APP_STORE_API_TOKEN` | PhonePe Appstore upload | Developer API token generated from the PhonePe / Indus Appstore Developer Console (**Tools & Resources**). If omitted, the PhonePe Appstore job skips gracefully with a notice so GitHub Releases still succeed. |
+| `INDUS_APP_STORE_API_TOKEN` | PhonePe Appstore upload & metadata sync | Developer API token generated from the PhonePe / Indus Appstore Developer Console (**Tools & Resources**). If omitted, the PhonePe Appstore job skips gracefully with a notice so GitHub Releases still succeed. |
 
-Store listing copy, localized metadata, and asset checklists live in [`store-assets/PHONEPE_APPSTORE_LISTING.md`](store-assets/PHONEPE_APPSTORE_LISTING.md).
+Localized titles and descriptions for all 11 languages are maintained in [`store-assets/phonepe-metadata.json`](store-assets/phonepe-metadata.json) and can be validated or synced locally via `npm run phonepe:sync-metadata:dry` or `npm run phonepe:sync-metadata -- --cancel-in-review`. Note that app icons, feature graphics, and screenshots remain Developer Console-only because PhonePe's OpenAPI spec only exposes `title` and `description` on `PUT /devtools/app/metadata/{package}`. Full store listing copy and asset checklists live in [`store-assets/PHONEPE_APPSTORE_LISTING.md`](store-assets/PHONEPE_APPSTORE_LISTING.md).
 
 ## Tuning gameplay
 

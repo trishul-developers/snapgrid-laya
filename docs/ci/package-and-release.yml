@@ -371,6 +371,12 @@ jobs:
           name: android-apk
           path: release-files
 
+      - name: Sync PhonePe Metadata & Cancel Stale Review
+        if: steps.token_check.outputs.configured == 'true'
+        env:
+          INDUS_APP_STORE_API_TOKEN: ${{ secrets.INDUS_APP_STORE_API_TOKEN }}
+        run: node scripts/sync-phonepe-metadata.mjs --cancel-in-review
+
       - name: Publish APK to PhonePe Appstore
         if: steps.token_check.outputs.configured == 'true'
         uses: PhonePe/Indus-Flows@d0b550922eff1366945ffe6137a44609752c6dc4 # v1

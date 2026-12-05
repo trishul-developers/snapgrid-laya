@@ -1,0 +1,69 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { validatePhonePeMetadata } from '../scripts/sync-phonepe-metadata.mjs';
+
+const testDir = path.dirname(fileURLToPath(import.meta.url));
+const metadataPath = path.resolve(testDir, '..', 'store-assets', 'phonepe-metadata.json');
+const EXPECTED_LANGUAGES = ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'sa'];
+
+describe('PhonePe Appstore metadata validation', () => {
+  it('validates store-assets/phonepe-metadata.json with all 11 languages and limits', () => {
+    const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
+    const result = validatePhonePeMetadata(metadata);
+
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(metadata.packageName).toBe('com.laya.snapgrid');
+
+    const titleLangs = metadata.title.map((item) => item.language);
+    const descLangs = metadata.description.map((item) => item.language);
+
+    expect(titleLangs).toHaveLength(11);
+    expect(descLangs).toHaveLength(11);
+    expect(new Set(titleLangs)).toEqual(new Set(EXPECTED_LANGUAGES));
+    expect(new Set(descLangs)).toEqual(new Set(EXPECTED_LANGUAGES));
+
+    for (const item of metadata.title) {
+      expect(item.value.length).toBeLessThanOrEqual(30);
+    }
+    for (const item of metadata.description) {
+      expect(item.value.length).toBeLessThanOrEqual(4000);
+    }
+  });
+
+  it('rejects titles exceeding 30 characters', () => {
+    const result = validatePhonePeMetadata({
+      packageName: 'com.laya.snapgrid',
+      title: [{ country: 'IN', language: 'en', value: 'A'.repeat(31) }],
+      description: [{ country: 'IN', language: 'en', value: 'Valid description' }],
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('exceeds max length of 30'))).toBe(true);
+  });
+
+  it('rejects missing required fields and duplicate (country, language) pairs', () => {
+    const missingResult = validatePhonePeMetadata({
+      packageName: '',
+      title: [{ country: 'IN', language: '', value: 'Laya' }],
+      description: [],
+    });
+
+    expect(missingResult.valid).toBe(false);
+    expect(missingResult.errors.length).toBeGreaterThanOrEqual(3);
+
+    const dupResult = validatePhonePeMetadata({
+      packageName: 'com.laya.snapgrid',
+      title: [
+        { country: 'IN', language: 'en', value: 'Laya' },
+        { country: 'IN', language: 'en', value: 'Laya Duplicate' },
+      ],
+      description: [{ country: 'IN', language: 'en', value: 'Valid description' }],
+    });
+
+    expect(dupResult.valid).toBe(false);
+    expect(dupResult.errors.some((e) => e.includes('Duplicate (country, language)'))).toBe(true);
+  });
+});

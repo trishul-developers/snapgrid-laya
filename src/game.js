@@ -2586,10 +2586,12 @@ class BlockGame {
     btn.id = 'btn-apply-update';
     btn.textContent = this.t('refresh') || 'Update';
     btn.addEventListener('click', () => {
+      btn.disabled = true;
       if (registration && registration.waiting) {
         registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        window.location.reload();
       }
-      window.location.reload();
     });
 
     banner.append(label, btn);
@@ -2601,12 +2603,53 @@ class BlockGame {
 window.addEventListener('DOMContentLoaded', () => {
   window.game = new BlockGame();
 
+  const isNativeCapacitor = !!(
+    window.Capacitor &&
+    typeof window.Capacitor.isNativePlatform === 'function' &&
+    window.Capacitor.isNativePlatform()
+  );
+
+  if (isNativeCapacitor) {
+    import('@capacitor/app')
+      .then(({ App }) => {
+        App.addListener('backButton', () => {
+          const game = window.game;
+          const settingsModal = document.getElementById('modal-settings');
+          if (settingsModal && settingsModal.classList.contains('open')) {
+            if (game && typeof game.cancelSettings === 'function') {
+              game.cancelSettings();
+            }
+            return;
+          }
+
+          const openModal = document.querySelector('.modal-backdrop.open');
+          if (openModal) {
+            if (game && typeof game.hideModals === 'function') {
+              game.hideModals();
+            }
+            return;
+          }
+
+          App.exitApp();
+        });
+      })
+      .catch(() => {});
+  }
+
   if (
+    !isNativeCapacitor &&
     'serviceWorker' in navigator &&
     (window.location.protocol === 'https:' ||
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1')
   ) {
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
+
     navigator.serviceWorker
       .register('./sw.js')
       .then((registration) => {
@@ -2638,12 +2681,5 @@ window.addEventListener('DOMContentLoaded', () => {
         });
       })
       .catch(() => {});
-
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    });
   }
 });

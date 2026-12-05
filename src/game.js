@@ -2244,7 +2244,7 @@ class BlockGame {
     const focusables = this.getFocusableElements(dialog);
     const target = focusables[0] || dialog;
     requestAnimationFrame(() => {
-      if (target && typeof target.focus === 'function') {
+      if (this.activeModalEl === modalEl && target && typeof target.focus === 'function') {
         target.focus();
       }
     });
@@ -2307,6 +2307,11 @@ class BlockGame {
       } catch {
         // Ignore history API restrictions
       }
+    }
+
+    if (this.isGameOver) {
+      if (this.trayEl) this.trayEl.hidden = true;
+      if (this.gameoverBannerEl) this.gameoverBannerEl.hidden = false;
     }
 
     const restoreEl = this.previousFocusEl;
@@ -2470,6 +2475,7 @@ class BlockGame {
 
     const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (e.target && e.target.closest && e.target.closest('button, a, summary')) return;
 
     if (e.key >= '1' && e.key <= '4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const slotIdx = parseInt(e.key, 10) - 1;

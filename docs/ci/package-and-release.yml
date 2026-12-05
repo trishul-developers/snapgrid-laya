@@ -1,4 +1,4 @@
-name: Package & Release (Android APK & WebApp)
+name: Package & Release (Android APK/AAB & WebApp)
 
 on:
   pull_request:
@@ -97,10 +97,10 @@ jobs:
           retention-days: 30
 
   # =========================================================================
-  # JOB 2: Build Android APK
+  # JOB 2: Build Android APK & Play Store AAB
   # =========================================================================
   build-android-apk:
-    name: Package Android APK
+    name: Package Android APK & AAB
     needs: verify
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -147,32 +147,90 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Build Android Debug APK
+      - name: Prepare Android Signing Configuration
+        id: signing
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          CREATE_RELEASE: ${{ inputs.create_release }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ] && [ -n "$ANDROID_STORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/laya-release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured."
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]] || [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$CREATE_RELEASE" == "true" ]]; then
+            echo "Error: Release build ('${GITHUB_EVENT_NAME}' / '${GITHUB_REF}') requires ANDROID_KEYSTORE_B64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD secrets." >&2
+            exit 1
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets not configured on non-release build; falling back to debug APK build."
+          fi
+
+      - name: Build Signed Android Release APK & AAB
+        if: steps.signing.outputs.signed == 'true'
+        working-directory: android
+        env:
+          ANDROID_STORE_FILE: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Build Android Debug APK (Non-Tag Fallback)
+        if: steps.signing.outputs.signed != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Prepare APK Release Artifacts
+      - name: Cleanup Decoded Keystore
+        if: always() && steps.signing.outputs.keystore_path != ''
+        env:
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+        run: rm -f "$KEYSTORE_PATH"
+
+      - name: Prepare Android Release Artifacts
         env:
           VERSION: ${{ steps.app_version.outputs.version }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           mkdir -p release-artifacts
-          APK_PATH=$(find android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          if [ -f "$APK_PATH" ]; then
-            echo "Found APK at: $APK_PATH"
+          if [ "$SIGNED" = "true" ]; then
+            APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+            AAB_PATH=$(find android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+            if [ ! -f "$APK_PATH" ] || [ ! -f "$AAB_PATH" ]; then
+              echo "Error: Signed release APK or AAB not found!" >&2
+              exit 1
+            fi
             cp "$APK_PATH" "release-artifacts/Laya-v${VERSION}.apk"
             cp "$APK_PATH" "release-artifacts/Laya.apk"
+            cp "$AAB_PATH" "release-artifacts/Laya-v${VERSION}.aab"
           else
-            echo "Error: APK not found in outputs directory!"
-            exit 1
+            APK_PATH=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+            if [ ! -f "$APK_PATH" ]; then
+              echo "Error: Debug APK not found in outputs directory!" >&2
+              exit 1
+            fi
+            cp "$APK_PATH" "release-artifacts/Laya-v${VERSION}.apk"
+            cp "$APK_PATH" "release-artifacts/Laya.apk"
           fi
 
-      - name: Upload Android APK Artifact
+      - name: Upload Android Artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-apk
-          path: release-artifacts/Laya*.apk
+          path: |
+            release-artifacts/Laya*.apk
+            release-artifacts/Laya*.aab
           retention-days: 30
 
   # =========================================================================
@@ -206,11 +264,16 @@ jobs:
           name: webapp
           path: release-files
 
-      - name: Download Android APK Artifact
+      - name: Download Android Artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: android-apk
           path: release-files
+
+      - name: Generate SHA-256 Checksums
+        run: |
+          (cd release-files && sha256sum * > SHA256SUMS.txt)
+          cat release-files/SHA256SUMS.txt
 
       - name: Determine Release Tag
         id: release_info
@@ -240,8 +303,10 @@ jobs:
           files: |
             release-files/Laya-v${{ steps.app_version.outputs.version }}.apk
             release-files/Laya.apk
+            release-files/Laya-v${{ steps.app_version.outputs.version }}.aab
             release-files/laya-webapp-v${{ steps.app_version.outputs.version }}.zip
             release-files/laya-webapp.zip
+            release-files/SHA256SUMS.txt
           body: |
             ## Laya - Snapgrid (${{ steps.release_info.outputs.tag_name }})
 
@@ -249,7 +314,9 @@ jobs:
 
             ### Downloads
             * **Android APK (`.apk`):** Download [Laya.apk](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/Laya.apk) (permanent direct link) or `Laya-v${{ steps.app_version.outputs.version }}.apk` directly to your Android device and install.
+            * **Google Play Bundle (`.aab`):** `Laya-v${{ steps.app_version.outputs.version }}.aab` (signed Play Store release bundle when signing secrets are configured).
             * **Offline WebApp Bundle (`.zip`):** Download [laya-webapp.zip](https://github.com/trishul-developers/snapgrid-laya/releases/latest/download/laya-webapp.zip) (permanent direct link) or `laya-webapp-v${{ steps.app_version.outputs.version }}.zip` to host on any static web server or run locally in any browser.
+            * **Verification:** Check file integrity against `SHA256SUMS.txt`.
 
             Licensed under the MIT License.
         env:

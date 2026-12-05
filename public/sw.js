@@ -3,78 +3,91 @@ const CACHE_NAME = 'laya-snapgrid-v__APP_VERSION__';
 
 const getRelativeUrl = (path) => new URL(path, self.location.href).href;
 
-const ASSETS_TO_CACHE = [
-  './',
-  './index.html',
+const OPTIONAL_ASSETS = [
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './icon-maskable.svg',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      const appAssets = [];
+      const indexUrl = getRelativeUrl('./index.html');
+      const rootUrl = getRelativeUrl('./');
 
-      try {
-        const indexUrl = getRelativeUrl('./index.html');
-        const indexResponse = await fetch(indexUrl, { cache: 'no-cache' });
-        if (indexResponse && indexResponse.ok) {
-          const html = await indexResponse.clone().text();
-          await cache.put(indexUrl, indexResponse.clone());
-          await cache.put(getRelativeUrl('./'), indexResponse);
+      const indexResponse = await fetch(indexUrl, { cache: 'no-cache' });
+      if (!indexResponse || !indexResponse.ok) {
+        throw new Error(`[SW] Failed to fetch core app shell: ${indexUrl}`);
+      }
 
-          const matches = Array.from(
+      const html = await indexResponse.clone().text();
+      await cache.put(indexUrl, indexResponse.clone());
+      await cache.put(rootUrl, indexResponse);
+
+      const coreAssets = Array.from(
+        new Set(
+          Array.from(
             html.matchAll(/(?:src|href)=["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/g),
-            match => {
+            (match) => {
               try {
                 return new URL(match[1], self.location.href).href;
-              } catch (e) {
+              } catch (_err) {
                 return null;
               }
             }
-          ).filter(Boolean);
+          ).filter((url) => url && url !== indexUrl && url !== rootUrl)
+        )
+      );
 
-          appAssets.push(...matches);
-        }
-      } catch (err) {
-        console.warn('[SW] App shell fetch error during install:', err);
-      }
+      // Core hashed JS/CSS assets must cache cleanly; fail install otherwise.
+      await Promise.all(
+        coreAssets.map(async (url) => {
+          const res = await fetch(url, { cache: 'no-cache' });
+          if (!res || !res.ok) {
+            throw new Error(`[SW] Failed to precache core asset: ${url}`);
+          }
+          await cache.put(url, res);
+        })
+      );
 
-      const allUrls = Array.from(new Set([
-        ...ASSETS_TO_CACHE.map(p => getRelativeUrl(p)),
-        ...appAssets
-      ]));
+      // Non-critical manifest/icon assets (deduplicated from core shell/assets).
+      const cachedCoreSet = new Set([indexUrl, rootUrl, ...coreAssets]);
+      const optionalUrls = OPTIONAL_ASSETS.map((p) => getRelativeUrl(p)).filter(
+        (url) => !cachedCoreSet.has(url)
+      );
 
       await Promise.all(
-        allUrls.map(async (url) => {
+        optionalUrls.map(async (url) => {
           try {
             const res = await fetch(url, { cache: 'no-cache' });
             if (res && res.ok) {
               await cache.put(url, res);
             }
-          } catch (e) {
-            console.warn('[SW] Failed to precache:', url, e);
+          } catch (err) {
+            console.warn('[SW] Failed to precache optional asset:', url, err);
           }
         })
       );
-
-      await self.skipWaiting();
     })()
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => {
+        return Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) {
+              return caches.delete(key);
+            }
+            return undefined;
+          })
+        );
+      })
+      .then(() => self.clients.claim())
   );
 });
 
@@ -90,22 +103,37 @@ self.addEventListener('fetch', (event) => {
   // 1. Navigation / HTML Requests: Network-First with Cache Fallback
   // Guarantees that online users immediately receive new releases without needing
   // to clear browser data, unregister the service worker, or reinstall.
-  if (event.request.mode === 'navigate' || (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'))) {
+  if (
+    event.request.mode === 'navigate' ||
+    (event.request.headers.get('accept') &&
+      event.request.headers.get('accept').includes('text/html'))
+  ) {
     event.respondWith(
       fetch(event.request)
-        .then(async (networkResponse) => {
+        .then((networkResponse) => {
           if (networkResponse && networkResponse.ok) {
-            const cache = await caches.open(CACHE_NAME);
-            cache.put(event.request, networkResponse.clone());
-            cache.put(getRelativeUrl('./index.html'), networkResponse.clone());
+            const responseToCache = networkResponse.clone();
+            event.waitUntil(
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put(getRelativeUrl('./index.html'), responseToCache))
+            );
           }
           return networkResponse;
         })
         .catch(async () => {
-          const cached = await caches.match(event.request)
-            || await caches.match(getRelativeUrl('./index.html'))
-            || await caches.match(getRelativeUrl('./'));
-          return cached || new Response('Offline - Laya Snapgrid', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+          const cached =
+            (await caches.match(getRelativeUrl('./index.html'))) ||
+            (await caches.match(getRelativeUrl('./'))) ||
+            (await caches.match(event.request));
+          return (
+            cached ||
+            new Response('Offline - Laya Snapgrid', {
+              status: 503,
+              statusText: 'Service Unavailable',
+              headers: { 'Content-Type': 'text/plain' },
+            })
+          );
         })
     );
     return;
@@ -118,16 +146,30 @@ self.addEventListener('fetch', (event) => {
       if (cachedResponse) {
         return cachedResponse;
       }
-      return fetch(event.request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+      return fetch(event.request)
+        .then((networkResponse) => {
+          if (
+            !networkResponse ||
+            networkResponse.status !== 200 ||
+            networkResponse.type !== 'basic'
+          ) {
+            return networkResponse;
+          }
+          const responseToCache = networkResponse.clone();
+          event.waitUntil(
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, responseToCache))
+          );
           return networkResponse;
-        }
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
-        return networkResponse;
-      });
+        })
+        .catch(
+          () =>
+            new Response('Offline', {
+              status: 503,
+              statusText: 'Service Unavailable',
+            })
+        );
     })
   );
 });

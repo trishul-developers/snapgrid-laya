@@ -83,10 +83,29 @@ Measured with `node scripts/bench-engine.mjs` on Node `v18.20.4`:
 - [x] Improve landscape/desktop responsive `@media` layouts and `max(8px, env(safe-area-inset-*))` safe-area padding.
 - [x] Persist `laya_tutorial_seen` cleanly after first piece drag/placement, make `.tutorial-hand` theme-aware, add `tests/i18n-a11y.test.js` (30/30 total tests), and fold in PR 2 hardening touches (`lostpointercapture`, centralized `cancelAnimationFrame` in `finishDrag()`, `colFlags` deduplication in `clearLines()`).
 
-### PR 4: PWA, Offline Security, Android Release & Documentation (`audit/4-pwa-android-docs`)
-- [ ] Remove forced `skipWaiting()` from `public/sw.js`, add Capacitor native guard so SW does not register inside Android WebView, add precache error handling, and add offline `.catch()` fallbacks.
-- [ ] Update `public/manifest.json` to relative `./` paths and ship PNG, maskable, and Apple-touch icons.
-- [ ] Enforce a strict offline-safe Content Security Policy (CSP).
-- [ ] Harden Android build: confirm `targetSdkVersion = 36`, enable R8 `minifyEnabled` and `shrinkResources` for release builds, wire `@capacitor/app` hardware back-button handling, adopt edge-to-edge `SystemBars`, configure Android 12+ splash screen theme, and harden `AndroidManifest.xml`.
-- [ ] Extend CI to build `assembleRelease` / `bundleRelease` (when signing secrets are configured) and publish `SHA256SUMS.txt` checksums on releases.
-- [ ] Synchronize documentation (`README.md`, `store-assets/STORE_LISTING_METADATA.md`, `CHANGELOG.md`) and make helper scripts (`scripts/*.mjs`) cross-platform.
+### PR 4: PWA, Offline Security, Android Release & Documentation (`audit/4-pwa-android-release-docs`)
+- [x] Remove forced `skipWaiting()` from `public/sw.js`, add Capacitor native guard so SW does not register inside Android WebView, deduplicate & fail-fast core precaching, normalize navigation cache writes inside `event.waitUntil()`, add offline `503` `.catch()` fallback on static assets, fix unused `catch` warning, and rely on a guarded `controllerchange` reload.
+- [x] Update `public/manifest.json` to relative `./` paths (`id`, `start_url`, `scope`) and ship dedicated `public/icon-maskable.svg` alongside `public/icon.svg` with separate `any` and `maskable` icon entries.
+- [x] Enforce a strict offline-safe Content Security Policy (`http-equiv="Content-Security-Policy"`) in `index.html`.
+- [x] Harden Android build: bump `targetSdkVersion = 36`, enable R8 `minifyEnabled true` and `shrinkResources true` with `proguard-android-optimize.txt`, support `keystore.properties` + `ANDROID_*` env vars with fail-fast `GradleException` for unsigned release tasks, remove unused `google-services` and `FileProvider` (`file_paths.xml`), wire `@capacitor/app` hardware back-button modal dismissal, add Android 15/16 edge-to-edge `WindowCompat`/`WindowInsetsCompat` padding in `MainActivity.java`, configure Android 12+ SplashScreen theme in `styles.xml`, set `allowBackup="false"` and `usesCleartextTraffic="false"` in `AndroidManifest.xml`, and uncomment keystore ignores in `android/.gitignore`.
+- [x] Extend staged CI (`docs/ci/package-and-release.yml`) to decode `ANDROID_KEYSTORE_B64` and run `assembleRelease` + `bundleRelease` (`.apk` + `.aab`), fail fast on `v*` tags if signing secrets are missing, and publish `SHA256SUMS.txt` checksums on releases.
+- [x] Synchronize documentation (`README.md`, `store-assets/STORE_LISTING_METADATA.md`, `CHANGELOG.md`), make helper scripts (`scripts/generate-launchers.mjs`, `scripts/build-store-screenshots.mjs`) cross-platform with `CHROME_PATH` + `os.tmpdir()`, add `assets:icons` / `assets:screenshots` npm scripts, and add `tests/pwa-security.test.js`.
+
+---
+
+## Final Hardening Summary (Post-PR 4)
+
+All four hardening tracks on `release/v0.5.0-hardening` are implemented and verified locally on Node `v18.20.4` / npm `9.2.0`:
+
+| Verification Check | Result | Details |
+| --- | --- | --- |
+| `npm run lint` | **Pass** | **0 errors, 0 warnings** across `src/`, `public/sw.js`, `scripts/`, and `tests/` |
+| `npm test` | **Pass** | **7 test files, 35/35 tests passed** (`smoke`, `engine-board`, `engine-bag`, `engine-scoring`, `storage`, `i18n-a11y`, `pwa-security`) |
+| `npm run build` | **Pass** | 17 modules transformed cleanly in 423ms (`@capacitor/app` code-split into lazy chunks for native Capacitor only) |
+| Final `dist/` Bundle | **203,558 B (198.79 KiB)** | 9 files: `index.html` (28,180 B), `index-*.css` (30,462 B), `index-*.js` (123,905 B), lazy `@capacitor/app` chunks (8,675 B + 870 B), `sw.js` (5,394 B), `icon-maskable.svg` (2,749 B), `icon.svg` (2,617 B), `manifest.json` (706 B) |
+
+### Remaining Manual Local Sync Steps (Before Tagging `v0.5.0`)
+1. Copy the hardened staged workflow into place with a token that has GitHub `workflow` OAuth scope:
+   `cp docs/ci/package-and-release.yml .github/workflows/package-and-release.yml`
+2. Regenerate and commit a clean `package-lock.json` after merging `release/v0.5.0-hardening`:
+   `rm -rf node_modules package-lock.json && npm install && npm ci`

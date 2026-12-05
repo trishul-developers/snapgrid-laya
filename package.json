@@ -14,10 +14,13 @@
     "lint": "eslint src public/sw.js scripts tests",
     "test": "vitest run",
     "test:watch": "vitest",
+    "assets:icons": "node scripts/generate-launchers.mjs",
+    "assets:screenshots": "node scripts/build-store-screenshots.mjs",
     "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3"
   },
   "devDependencies": {

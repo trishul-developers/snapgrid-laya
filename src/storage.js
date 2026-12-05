@@ -9,6 +9,7 @@ export const STORAGE_KEYS = Object.freeze({
   LEADERBOARDS: 'blockdrop_leaderboards',
   LANG: 'laya_lang',
   LEGACY_LANG: 'laya_soul_lang',
+  TUTORIAL_SEEN: 'laya_tutorial_seen',
 });
 
 const VALID_GRID_SIZES = new Set([8, 10, 12]);
@@ -359,12 +360,16 @@ function sanitizeLeaderboardEntries(list) {
   for (const item of list) {
     if (!item || typeof item !== 'object') continue;
     if (!isNonNegativeFinite(item.score) || item.score <= 0) continue;
-    valid.push({
+    const sanitized = {
       score: item.score,
       maxCombo: isNonNegativeFinite(item.maxCombo) ? item.maxCombo : 0,
       lines: isNonNegativeFinite(item.lines) ? item.lines : 0,
       date: typeof item.date === 'string' ? item.date : '',
-    });
+    };
+    if (isNonNegativeFinite(item.timestamp) && item.timestamp > 0) {
+      sanitized.timestamp = item.timestamp;
+    }
+    valid.push(sanitized);
   }
   valid.sort((a, b) => b.score - a.score);
   return valid.slice(0, 5);
@@ -404,10 +409,15 @@ export function recordScore(storage, key, entry) {
     const prevBest = existing.length > 0 ? existing[0].score : 0;
     const isNewRecord = isNewHighScore(entry.score, prevBest);
 
+    const timestamp =
+      isNonNegativeFinite(entry.timestamp) && entry.timestamp > 0
+        ? entry.timestamp
+        : Date.now();
+
     const dateStr =
       typeof entry.date === 'string' && entry.date.length > 0
         ? entry.date
-        : new Date().toLocaleDateString(undefined, {
+        : new Date(timestamp).toLocaleDateString(undefined, {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
@@ -418,6 +428,7 @@ export function recordScore(storage, key, entry) {
       maxCombo: isNonNegativeFinite(entry.maxCombo) ? entry.maxCombo : 0,
       lines: isNonNegativeFinite(entry.lines) ? entry.lines : 0,
       date: dateStr,
+      timestamp,
     });
 
     const updated = sanitizeLeaderboardEntries(existing);

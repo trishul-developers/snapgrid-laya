@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Laya - Mindful Block Puzzle (v__APP_VERSION__)</title>
   <meta name="description" content="Laya (Snapgrid) v__APP_VERSION__: A mindful, production-grade, 100% offline, ad-free Material 3 block puzzle game with Sanskrit Laya dissolution mechanics and multi-language Indian localization." />
   <meta property="og:title" content="Laya - Mindful Block Puzzle (v__APP_VERSION__)" />
@@ -28,27 +28,27 @@
           <span class="laya-brand">LAYA</span>
           <span class="snapgrid-pill">SNAPGRID</span>
           <span class="version-badge">v__APP_VERSION__</span>
-          <span class="m3-tag" id="header-grid-tag" style="cursor: pointer;" title="Change Grid">10x10</span>
+          <button type="button" class="m3-tag header-interactive-btn" id="header-grid-tag" title="Change Grid" aria-label="Change Grid Size">10x10</button>
         </div>
         <div class="mode-subtext">
-          <span id="header-mode-text" style="cursor: pointer;" title="Change Mode">Easy (Instant)</span>
+          <button type="button" class="mode-toggle-btn" id="header-mode-text" title="Change Mode" aria-label="Change Refill Mode">Easy (Instant)</button>
         </div>
       </div>
       <div class="header-actions">
-        <button class="icon-btn" id="btn-leaderboard" title="Leaderboard" aria-label="Leaderboard">
-          <svg viewBox="0 0 24 24">
+        <button type="button" class="icon-btn" id="btn-leaderboard" title="Leaderboard" aria-label="Leaderboard">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.45 1-1 1H7v4h10v-4h-2c-.55 0-1-.45-1-1v-2.34"></path>
             <path d="M6 4h12v7a6 6 0 0 1-12 0V4z"></path>
           </svg>
         </button>
-        <button class="icon-btn" id="btn-settings" title="Settings & Colors" aria-label="Settings">
-          <svg viewBox="0 0 24 24">
+        <button type="button" class="icon-btn" id="btn-settings" title="Settings & Colors" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
-        <button class="icon-btn" id="btn-restart" title="New Game" aria-label="Restart">
-          <svg viewBox="0 0 24 24">
+        <button type="button" class="icon-btn" id="btn-restart" title="New Game" aria-label="Restart">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
             <polyline points="1 4 1 10 7 10"></polyline>
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
           </svg>
@@ -77,14 +77,23 @@
         <span class="laya-meter-title" data-i18n="laya_meter">Laya Meter</span>
       </div>
       <div class="cadence-track" title="Laya Meter">
-        <div class="cadence-bar" id="cadence-bar"></div>
+        <div
+          class="cadence-bar"
+          id="cadence-bar"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          aria-label="Laya Meter"
+          data-i18n-aria-label="laya_meter"
+        ></div>
       </div>
     </div>
 
     <!-- Undo Action Pill Container (Positioned below Laya Meter in the Right Corner) -->
     <div class="undo-bar-container" id="undo-bar-container">
-      <button class="undo-pill-btn" id="btn-undo" title="Undo" aria-label="Undo the last move" data-i18n-title="undo" data-i18n-aria-label="undo_desc" disabled>
-        <svg viewBox="0 0 24 24" class="undo-icon" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <button type="button" class="undo-pill-btn" id="btn-undo" title="Undo" aria-label="Undo the last move" data-i18n-title="undo" data-i18n-aria-label="undo_desc" disabled>
+        <svg viewBox="0 0 24 24" class="undo-icon" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 14L4 9l5-5"></path>
           <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
         </svg>
@@ -110,16 +119,15 @@
     <div class="gameover-tray-banner" id="gameover-banner" hidden>
       <div class="gameover-banner-content">
         <div class="gameover-banner-text">
-          <span class="gameover-pulse-dot"></span>
-          <span class="gameover-banner-title" data-i18n="game_over">Game Over</span>
+          <span class="gameover-pulse-dot" aria-hidden="true"></span>
           <span class="gameover-banner-sub" data-i18n="game_over_banner">Game Over • Tap below to play again</span>
         </div>
         <div class="gameover-banner-actions">
-          <button class="btn btn-primary btn-gameover-banner-restart" id="btn-banner-restart">
-            <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+          <button type="button" class="btn btn-primary btn-gameover-banner-restart" id="btn-banner-restart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
             <span data-i18n="play_again">Play Again</span>
           </button>
-          <button class="btn btn-tonal btn-gameover-banner-stats" id="btn-banner-stats" data-i18n="view_stats">
+          <button type="button" class="btn btn-tonal btn-gameover-banner-stats" id="btn-banner-stats" data-i18n="view_stats">
             View Stats
           </button>
         </div>
@@ -151,17 +159,20 @@
     </div>
   </div>
 
+  <!-- Screen Reader Live Region -->
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
   <!-- Drag Avatar (Positioned 75px above touch/cursor point) -->
-  <div id="drag-avatar">
+  <div id="drag-avatar" aria-hidden="true">
     <div class="drag-grid" id="drag-avatar-grid"></div>
   </div>
 
   <!-- Game Over Modal -->
-  <div class="modal-backdrop" id="modal-gameover">
-    <div class="m3-dialog">
+  <div class="modal-backdrop" id="modal-gameover" inert>
+    <div class="m3-dialog" role="dialog" aria-modal="true" aria-labelledby="gameover-title" tabindex="-1">
       <div class="dialog-header">
-        <h2 class="dialog-title" data-i18n="game_over">Game Over</h2>
-        <span style="font-size: 1.5rem;">🧩</span>
+        <h2 class="dialog-title" id="gameover-title" data-i18n="game_over">Game Over</h2>
+        <span style="font-size: 1.5rem;" aria-hidden="true">🧩</span>
       </div>
       <div class="dialog-body">
         <div class="gameover-score-banner">
@@ -185,37 +196,29 @@
         </div>
       </div>
       <div class="dialog-actions">
-        <button class="btn btn-primary" id="btn-play-again" data-i18n="play_again">Play Again</button>
-        <button class="btn btn-outline" id="btn-go-view-board" data-i18n="view_board">View Board</button>
-        <button class="btn btn-tonal" id="btn-go-leaderboard" data-i18n="scores_btn">Scores</button>
+        <button type="button" class="btn btn-primary" id="btn-play-again" data-i18n="play_again">Play Again</button>
+        <button type="button" class="btn btn-outline" id="btn-go-view-board" data-i18n="view_board">View Board</button>
+        <button type="button" class="btn btn-tonal" id="btn-go-leaderboard" data-i18n="scores_btn">Scores</button>
       </div>
     </div>
   </div>
 
-  <button class="gameover-restart-button" id="btn-gameover-restart" aria-label="Restart" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <polyline points="1 4 1 10 7 10"></polyline>
-      <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-    </svg>
-    <span data-i18n="restart">Restart</span>
-  </button>
-
   <!-- Leaderboard Modal -->
-  <div class="modal-backdrop" id="modal-leaderboard">
-    <div class="m3-dialog">
+  <div class="modal-backdrop" id="modal-leaderboard" inert>
+    <div class="m3-dialog" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title" tabindex="-1">
       <div class="dialog-header">
-        <h2 class="dialog-title" data-i18n="leaderboard_title">Hall of Fame</h2>
-        <button class="icon-btn" id="btn-close-leaderboard" aria-label="Close">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        <h2 class="dialog-title" id="leaderboard-title" data-i18n="leaderboard_title">Hall of Fame</h2>
+        <button type="button" class="icon-btn" id="btn-close-leaderboard" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
       <div class="segmented-control" id="lb-segmented-tabs">
-        <button class="segment-btn" data-tab="easy_8">8 Easy</button>
-        <button class="segment-btn" data-tab="hard_8">8 Hard</button>
-        <button class="segment-btn active" data-tab="easy_10">10 Easy</button>
-        <button class="segment-btn" data-tab="hard_10">10 Hard</button>
-        <button class="segment-btn" data-tab="easy_12">12 Easy</button>
-        <button class="segment-btn" data-tab="hard_12">12 Hard</button>
+        <button type="button" class="segment-btn" data-tab="easy_8">8 Easy</button>
+        <button type="button" class="segment-btn" data-tab="hard_8">8 Hard</button>
+        <button type="button" class="segment-btn active" data-tab="easy_10">10 Easy</button>
+        <button type="button" class="segment-btn" data-tab="hard_10">10 Hard</button>
+        <button type="button" class="segment-btn" data-tab="easy_12">12 Easy</button>
+        <button type="button" class="segment-btn" data-tab="hard_12">12 Hard</button>
       </div>
       <div class="dialog-body">
         <div class="leaderboard-list" id="leaderboard-items">
@@ -223,38 +226,38 @@
         </div>
       </div>
       <div class="dialog-actions">
-        <button class="btn btn-primary" id="btn-close-lb-bottom" data-i18n="back_to_game">Back to Game</button>
+        <button type="button" class="btn btn-primary" id="btn-close-lb-bottom" data-i18n="back_to_game">Back to Game</button>
       </div>
     </div>
   </div>
 
   <!-- Settings & Customization Modal -->
-  <div class="modal-backdrop" id="modal-settings">
-    <div class="m3-dialog">
+  <div class="modal-backdrop" id="modal-settings" inert>
+    <div class="m3-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
       <div class="dialog-header">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <h2 class="dialog-title" data-i18n="settings">Settings</h2>
+          <h2 class="dialog-title" id="settings-title" data-i18n="settings">Settings</h2>
           <span class="version-badge">v__APP_VERSION__</span>
         </div>
-        <button class="icon-btn" id="btn-close-settings" aria-label="Close">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        <button type="button" class="icon-btn" id="btn-close-settings" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
       <div class="settings-top-actions" id="settings-top-actions" hidden>
         <div class="settings-unsaved-badge">
-          <span class="unsaved-dot"></span>
+          <span class="unsaved-dot" aria-hidden="true"></span>
           <span class="unsaved-text" data-i18n="unsaved_changes">Unsaved Changes</span>
         </div>
         <div class="top-actions-buttons">
-          <button class="btn btn-sm btn-outline" id="btn-top-cancel-settings" data-i18n="cancel">Cancel</button>
-          <button class="btn btn-sm btn-primary" id="btn-top-save-settings" data-i18n="save">Save</button>
+          <button type="button" class="btn btn-sm btn-outline" id="btn-top-cancel-settings" data-i18n="cancel">Cancel</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-top-save-settings" data-i18n="save">Save</button>
         </div>
       </div>
       <div class="dialog-body">
         <!-- Section 1: Game Rules -->
         <div class="settings-section">
           <div class="settings-section-header">
-            <span class="section-icon">🎮</span>
+            <span class="section-icon" aria-hidden="true">🎮</span>
             <span class="section-title" data-i18n="game_rules">Game Rules</span>
           </div>
           <div class="settings-section-content">
@@ -265,21 +268,21 @@
                 <span class="setting-desc" data-i18n="grid_size_desc">8x8 Compact, 10x10 Classic, or 12x12 Extended</span>
               </div>
               <div class="segmented-control board-size-control">
-                <button class="segment-btn" id="seg-grid-8">8x8</button>
-                <button class="segment-btn active" id="seg-grid-10">10x10</button>
-                <button class="segment-btn" id="seg-grid-12">12x12</button>
+                <button type="button" class="segment-btn" id="seg-grid-8">8x8</button>
+                <button type="button" class="segment-btn active" id="seg-grid-10">10x10</button>
+                <button type="button" class="segment-btn" id="seg-grid-12">12x12</button>
               </div>
             </div>
 
             <!-- Refill Mechanic -->
             <div class="setting-row">
               <div class="setting-info">
-                <span class="setting-title" data-i18n="easy_mode">Refill Mechanic</span>
+                <span class="setting-title" data-i18n="refill_mode">Refill Mechanic</span>
                 <span class="setting-desc" data-i18n="easy_mode_desc">Easy: Instant per slot | Hard: Batch refill</span>
               </div>
-              <div class="segmented-control" style="width: 140px;">
-                <button class="segment-btn active" id="seg-mode-easy">Easy</button>
-                <button class="segment-btn" id="seg-mode-hard">Hard</button>
+              <div class="segmented-control settings-segmented">
+                <button type="button" class="segment-btn active" id="seg-mode-easy" data-i18n="easy_short">Easy</button>
+                <button type="button" class="segment-btn" id="seg-mode-hard" data-i18n="hard_short">Hard</button>
               </div>
             </div>
 
@@ -289,9 +292,9 @@
                 <span class="setting-title" data-i18n="slot_count">Piece Tray Slots</span>
                 <span class="setting-desc" data-i18n="slot_count_desc">3 slots (Tactical) or 4 slots (Casual)</span>
               </div>
-              <div class="segmented-control" style="width: 140px;">
-                <button class="segment-btn" id="seg-slots-3" data-i18n="slots_3">3 Slots</button>
-                <button class="segment-btn active" id="seg-slots-4" data-i18n="slots_4">4 Slots</button>
+              <div class="segmented-control settings-segmented">
+                <button type="button" class="segment-btn" id="seg-slots-3" data-i18n="slots_3">3 Slots</button>
+                <button type="button" class="segment-btn active" id="seg-slots-4" data-i18n="slots_4">4 Slots</button>
               </div>
             </div>
           </div>
@@ -300,7 +303,7 @@
         <!-- Section 2: Appearance -->
         <div class="settings-section">
           <div class="settings-section-header">
-            <span class="section-icon">🎨</span>
+            <span class="section-icon" aria-hidden="true">🎨</span>
             <span class="section-title" data-i18n="appearance">Appearance</span>
           </div>
           <div class="settings-section-content">
@@ -310,9 +313,9 @@
                 <span class="setting-title" data-i18n="theme">Appearance Theme</span>
                 <span class="setting-desc" data-i18n="theme_desc">Material Light / AMOLED Dark</span>
               </div>
-              <div class="segmented-control" style="width: 140px;">
-                <button class="segment-btn" id="seg-theme-light" data-i18n="light">Light</button>
-                <button class="segment-btn active" id="seg-theme-dark" data-i18n="dark">Dark</button>
+              <div class="segmented-control settings-segmented">
+                <button type="button" class="segment-btn" id="seg-theme-light" data-i18n="light">Light</button>
+                <button type="button" class="segment-btn active" id="seg-theme-dark" data-i18n="dark">Dark</button>
               </div>
             </div>
 
@@ -320,9 +323,9 @@
             <div style="display: flex; flex-direction: column; gap: 6px;">
               <span class="setting-title" data-i18n="color_palette">Brick Color Palettes</span>
               <div class="palette-grid">
-                <div class="palette-card active" data-palette="pastel">
+                <button type="button" class="palette-card active" data-palette="pastel" aria-pressed="true">
                   <span class="palette-name">Material Pastel</span>
-                  <div class="palette-swatches">
+                  <div class="palette-swatches" aria-hidden="true">
                     <div class="palette-swatch" style="background: #F43F5E;"></div>
                     <div class="palette-swatch" style="background: #0EA5E9;"></div>
                     <div class="palette-swatch" style="background: #EAB308;"></div>
@@ -330,10 +333,10 @@
                     <div class="palette-swatch" style="background: #8B5CF6;"></div>
                     <div class="palette-swatch" style="background: #F97316;"></div>
                   </div>
-                </div>
-                <div class="palette-card" data-palette="neon">
+                </button>
+                <button type="button" class="palette-card" data-palette="neon" aria-pressed="false">
                   <span class="palette-name">Cyber Neon</span>
-                  <div class="palette-swatches">
+                  <div class="palette-swatches" aria-hidden="true">
                     <div class="palette-swatch" style="background: #FF007F;"></div>
                     <div class="palette-swatch" style="background: #00F0FF;"></div>
                     <div class="palette-swatch" style="background: #FFE600;"></div>
@@ -341,10 +344,10 @@
                     <div class="palette-swatch" style="background: #B026FF;"></div>
                     <div class="palette-swatch" style="background: #FF5F1F;"></div>
                   </div>
-                </div>
-                <div class="palette-card" data-palette="terracotta">
+                </button>
+                <button type="button" class="palette-card" data-palette="terracotta" aria-pressed="false">
                   <span class="palette-name">Earthy Terracotta</span>
-                  <div class="palette-swatches">
+                  <div class="palette-swatches" aria-hidden="true">
                     <div class="palette-swatch" style="background: #C85A32;"></div>
                     <div class="palette-swatch" style="background: #4E786B;"></div>
                     <div class="palette-swatch" style="background: #D4A373;"></div>
@@ -352,10 +355,10 @@
                     <div class="palette-swatch" style="background: #8B5D33;"></div>
                     <div class="palette-swatch" style="background: #BC6C25;"></div>
                   </div>
-                </div>
-                <div class="palette-card" data-palette="minimal">
+                </button>
+                <button type="button" class="palette-card" data-palette="minimal" aria-pressed="false">
                   <span class="palette-name">Monochrome</span>
-                  <div class="palette-swatches">
+                  <div class="palette-swatches" aria-hidden="true">
                     <div class="palette-swatch" style="background: #94A3B8;"></div>
                     <div class="palette-swatch" style="background: #64748B;"></div>
                     <div class="palette-swatch" style="background: #CBD5E1;"></div>
@@ -363,7 +366,18 @@
                     <div class="palette-swatch" style="background: #334155;"></div>
                     <div class="palette-swatch" style="background: #1E293B;"></div>
                   </div>
-                </div>
+                </button>
+                <button type="button" class="palette-card" data-palette="colorblind" aria-pressed="false">
+                  <span class="palette-name" data-i18n="colorblind_palette">Okabe-Ito (Colorblind)</span>
+                  <div class="palette-swatches" aria-hidden="true">
+                    <div class="palette-swatch" style="background: #D55E00;"></div>
+                    <div class="palette-swatch" style="background: #0072B2;"></div>
+                    <div class="palette-swatch" style="background: #F0E442;"></div>
+                    <div class="palette-swatch" style="background: #009E73;"></div>
+                    <div class="palette-swatch" style="background: #CC79A7;"></div>
+                    <div class="palette-swatch" style="background: #E69F00;"></div>
+                  </div>
+                </button>
               </div>
             </div>
 
@@ -372,27 +386,27 @@
               <summary data-i18n="custom_colors">Custom Category Colors</summary>
               <div class="custom-colors-grid">
                 <div class="custom-color-item">
-                  <span data-i18n="dot">Dot (1x1)</span>
+                  <label for="picker-dot" data-i18n="dot">Dot (1x1)</label>
                   <input type="color" id="picker-dot" value="#F43F5E" />
                 </div>
                 <div class="custom-color-item">
-                  <span data-i18n="bar">Bars</span>
+                  <label for="picker-bar" data-i18n="bar">Bars</label>
                   <input type="color" id="picker-bar" value="#0EA5E9" />
                 </div>
                 <div class="custom-color-item">
-                  <span data-i18n="square">Squares</span>
+                  <label for="picker-square" data-i18n="square">Squares</label>
                   <input type="color" id="picker-square" value="#EAB308" />
                 </div>
                 <div class="custom-color-item">
-                  <span data-i18n="corner">Corners / L</span>
+                  <label for="picker-corner" data-i18n="corner">Corners / L</label>
                   <input type="color" id="picker-corner" value="#10B981" />
                 </div>
                 <div class="custom-color-item">
-                  <span data-i18n="tshape">T-Shapes</span>
+                  <label for="picker-tshape" data-i18n="tshape">T-Shapes</label>
                   <input type="color" id="picker-tshape" value="#8B5CF6" />
                 </div>
                 <div class="custom-color-item">
-                  <span data-i18n="zshape">Z / S Shapes</span>
+                  <label for="picker-zshape" data-i18n="zshape">Z / S Shapes</label>
                   <input type="color" id="picker-zshape" value="#F97316" />
                 </div>
               </div>
@@ -403,18 +417,18 @@
         <!-- Section 3: Audio & Feedback -->
         <div class="settings-section">
           <div class="settings-section-header">
-            <span class="section-icon">🔊</span>
+            <span class="section-icon" aria-hidden="true">🔊</span>
             <span class="section-title" data-i18n="audio_feedback">Audio & Feedback</span>
           </div>
           <div class="settings-section-content">
             <!-- Sound FX Toggle -->
             <div class="setting-row">
               <div class="setting-info">
-                <span class="setting-title" data-i18n="sound">Sound Effects</span>
+                <span class="setting-title" id="label-sound" data-i18n="sound">Sound Effects</span>
                 <span class="setting-desc" data-i18n="sound_desc">Synthesized retro/modern chimes</span>
               </div>
               <label class="m3-switch">
-                <input type="checkbox" id="switch-sound" checked />
+                <input type="checkbox" id="switch-sound" aria-labelledby="label-sound" checked />
                 <span class="switch-slider"></span>
               </label>
             </div>
@@ -422,11 +436,11 @@
             <!-- Haptics Toggle -->
             <div class="setting-row">
               <div class="setting-info">
-                <span class="setting-title" data-i18n="haptics">Haptic Feedback</span>
+                <span class="setting-title" id="label-haptics" data-i18n="haptics">Haptic Feedback</span>
                 <span class="setting-desc" data-i18n="haptics_desc">Vibrate on pickup, drop & line clears</span>
               </div>
               <label class="m3-switch">
-                <input type="checkbox" id="switch-vibrate" checked />
+                <input type="checkbox" id="switch-vibrate" aria-labelledby="label-haptics" checked />
                 <span class="switch-slider"></span>
               </label>
             </div>
@@ -437,7 +451,7 @@
         <div class="settings-section">
           <div class="settings-section-header">
             <div style="display: flex; align-items: center; gap: 6px;">
-              <span class="section-icon">🌐</span>
+              <span class="section-icon" aria-hidden="true">🌐</span>
               <span class="section-title" data-i18n="language">Language / भाषा</span>
               <span class="m3-tag" style="background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-size: 0.65rem; padding: 2px 7px;">11</span>
             </div>
@@ -477,8 +491,8 @@
   </div>
 
   <!-- Switch Grid Confirmation Modal -->
-  <div class="modal-backdrop" id="modal-confirm">
-    <div class="m3-dialog">
+  <div class="modal-backdrop" id="modal-confirm" inert>
+    <div class="m3-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" tabindex="-1">
       <div class="dialog-header">
         <h2 class="dialog-title" id="confirm-title" data-i18n="confirm_restart_title">Start New Game?</h2>
       </div>
@@ -488,8 +502,8 @@
         </p>
       </div>
       <div class="dialog-actions">
-        <button class="btn btn-outline" id="btn-confirm-cancel" data-i18n="cancel">Cancel</button>
-        <button class="btn btn-primary" id="btn-confirm-ok" data-i18n="yes_restart">Yes, Restart</button>
+        <button type="button" class="btn btn-outline" id="btn-confirm-cancel" data-i18n="cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-ok" data-i18n="yes_restart">Yes, Restart</button>
       </div>
     </div>
   </div>

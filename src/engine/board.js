@@ -161,6 +161,7 @@ export function clearLines(board, boardColors, fullRows, fullCols) {
   const size = board.length;
   const clearedCells = [];
   const rowFlags = new Uint8Array(size);
+  const colFlags = new Uint8Array(size);
 
   for (let i = 0; i < fullRows.length; i++) {
     const r = fullRows[i];
@@ -177,7 +178,8 @@ export function clearLines(board, boardColors, fullRows, fullCols) {
 
   for (let i = 0; i < fullCols.length; i++) {
     const c = fullCols[i];
-    if (c < 0 || c >= size) continue;
+    if (c < 0 || c >= size || colFlags[c]) continue;
+    colFlags[c] = 1;
     for (let r = 0; r < size; r++) {
       if (rowFlags[r]) continue;
       board[r][c] = 0;

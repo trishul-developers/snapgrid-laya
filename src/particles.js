@@ -1,7 +1,8 @@
 /**
  * Refresh-rate-independent particle burst system.
  * Uses dt-normalized physics, 250-particle cap, swap-and-pop removal,
- * zero per-particle ctx.save()/restore(), and debounced resize.
+ * zero per-particle ctx.save()/restore(), debounced resize,
+ * and respects prefers-reduced-motion.
  */
 
 const MAX_PARTICLES = 250;
@@ -49,6 +50,12 @@ export class ParticleSystem {
 
   burst(x, y, color) {
     if (!this.ctx) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
     const count = 10;
     const remainingCapacity = this.maxParticles - this.particles.length;
     const toSpawn = Math.min(count, Math.max(0, remainingCapacity));

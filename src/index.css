@@ -331,11 +331,12 @@
 
     .cadence-bar {
       height: 100%;
-      width: 0%;
+      width: 100%;
       background: linear-gradient(90deg, #10B981, #0EA5E9, #F59E0B);
       border-radius: 999px;
       transform-origin: left center;
-      will-change: width;
+      transform: scaleX(0);
+      will-change: transform;
     }
 
     /* Undo Move Pill Button (Positioned Below Laya Meter in Right Corner) */

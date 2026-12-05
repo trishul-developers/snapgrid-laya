@@ -1,8 +1,10 @@
 {
+  "id": "./",
   "name": "Laya - Snapgrid Block Puzzle",
   "short_name": "Laya",
   "description": "Mindful, production-grade, 100% offline Material 3 block puzzle game with Laya Rhythm dissolution mechanics and multi-language Indian localization.",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#090D16",
@@ -10,10 +12,16 @@
   "categories": ["games", "puzzle"],
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }

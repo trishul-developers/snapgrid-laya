@@ -14,6 +14,8 @@
   </p>
 </div>
 
+> **Need a custom offline-first web/Android app, Capacitor build pipeline, or multi-language localization setup?** I offer fixed-scope engineering sprints and 48-hour fixes: [trishul-dev.com/hire](https://www.trishul-dev.com/hire)
+
 ## App preview
 
 <div align="center">
@@ -146,6 +148,14 @@ the score multiplier.
 Rows and columns completed together count as separate cleared lines. Combos
 increase on consecutive line-clearing placements and reset after two
 placements without a clear.
+
+## Commercial Support & Custom Work
+
+- **Offline-first PWA & Android Capacitor packaging:** Signed APK/AAB builds, Android 16 edge-to-edge compliance, and automated GitHub Actions release pipelines for Google Play and PhonePe Appstore.
+- **Vanilla JS, Canvas & WebView performance:** Low-overhead game loops, zero-allocation rendering paths, tactile Pointer Events drag-and-drop, and hardened offline persistence.
+- **Indic localization, accessibility & store-asset automation:** Multi-language Indic script typography, WCAG AA / colorblind-safe themes, keyboard navigation, and scripted store screenshot/mipmap generation.
+
+Book a fixed-scope sprint at [trishul-dev.com/hire](https://www.trishul-dev.com/hire) or reach out directly at [sumitdhaka@trishul-dev.com](mailto:sumitdhaka@trishul-dev.com).
 
 ## License
 

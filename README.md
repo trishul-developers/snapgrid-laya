@@ -97,7 +97,7 @@ Score multiplier is **0.2** (10 raw pts/tile → 2 displayed pts/tile). Line cle
 - **Vanilla JS, Canvas & WebView performance:** Low-overhead game loops, zero-allocation rendering paths, tactile Pointer Events drag-and-drop, and hardened offline persistence.
 - **Indic localization, accessibility & store-asset automation:** Multi-language Indic script typography, WCAG AA / colorblind-safe themes, keyboard navigation, and scripted store screenshot/mipmap generation.
 
-Book a fixed-scope sprint at [trishul-dev.com/hire](https://www.trishul-dev.com/hire) or reach out directly at [sumitdhaka@trishul-dev.com](mailto:sumitdhaka@trishul-dev.com).
+Book a fixed-scope sprint at [trishul-dev.com/hire](https://www.trishul-dev.com/hire) or reach out directly at [sumit.dhaka@trishul-dev.com](mailto:sumit.dhaka@trishul-dev.com).
 
 ## License
 

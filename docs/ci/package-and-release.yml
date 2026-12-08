@@ -386,3 +386,74 @@ jobs:
           package_name: 'com.laya.snapgrid'
           api_token: ${{ secrets.INDUS_APP_STORE_API_TOKEN }}
           release_notes: "Laya Snapgrid v${{ steps.app_version.outputs.version }}: Okabe-Ito colorblind-safe palette, full keyboard & accessibility support, Android 16 (SDK 36) edge-to-edge, 11 offline Indian languages, and zero ads."
+
+  # =========================================================================
+  # JOB 5: Publish HTML5 & Android Builds to itch.io (Optional via Butler)
+  # =========================================================================
+  publish-itch-io:
+    name: Publish to itch.io
+    needs: [build-webapp, build-android-apk]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release == true)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.x'
+
+      - name: Read App Version
+        id: app_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Check itch.io Butler Configuration
+        id: itch_check
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_IO_TARGET: ${{ vars.ITCH_IO_TARGET }}
+        run: |
+          if [ -n "$BUTLER_API_KEY" ] && [ -n "$ITCH_IO_TARGET" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "itch.io butler credentials and target (${ITCH_IO_TARGET}) configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::BUTLER_API_KEY secret or ITCH_IO_TARGET variable is not set; skipping automated itch.io publishing."
+          fi
+
+      - name: Download WebApp Artifact
+        if: steps.itch_check.outputs.configured == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: webapp
+          path: release-files
+
+      - name: Download Android Artifact
+        if: steps.itch_check.outputs.configured == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-apk
+          path: release-files
+
+      - name: Install itch.io Butler CLI
+        if: steps.itch_check.outputs.configured == 'true'
+        run: |
+          mkdir -p "${RUNNER_TEMP}/butler"
+          curl -fsSL -o "${RUNNER_TEMP}/butler.zip" https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -qo "${RUNNER_TEMP}/butler.zip" -d "${RUNNER_TEMP}/butler"
+          chmod +x "${RUNNER_TEMP}/butler/butler"
+          echo "${RUNNER_TEMP}/butler" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/butler/butler" -V
+
+      - name: Push HTML5 & Android Builds to itch.io
+        if: steps.itch_check.outputs.configured == 'true'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_IO_TARGET: ${{ vars.ITCH_IO_TARGET }}
+          VERSION: ${{ steps.app_version.outputs.version }}
+        run: |
+          butler push "release-files/laya-webapp-v${VERSION}.zip" "${ITCH_IO_TARGET}:html5" --userversion "${VERSION}"
+          butler push "release-files/Laya-v${VERSION}.apk" "${ITCH_IO_TARGET}:android" --userversion "${VERSION}"

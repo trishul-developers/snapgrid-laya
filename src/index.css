@@ -8,7 +8,12 @@
       --transition-spring: 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
 
       /* Light Theme (Material Alabaster / Surface Containers) */
-      --md-sys-color-bg: #F8F9FB;
+      --md-sys-color-bg: #E2E8F0;
+      --md-sys-color-bg-gradient: radial-gradient(ellipse at 50% 0%, #F8FAFC 0%, #E2E8F0 75%);
+      --board-cell-inset-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.12);
+      --tray-dock-bg: rgba(226, 232, 240, 0.72);
+      --tray-dock-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.1), 0 1px 0 rgba(255, 255, 255, 0.75);
+      --score-card-bg: rgba(255, 255, 255, 0.78);
       --md-sys-color-surface: #FFFFFF;
       --md-sys-color-surface-container: #EEF2F6;
       --md-sys-color-surface-container-high: #E2E8F0;
@@ -41,8 +46,13 @@
     }
 
     [data-theme="dark"] {
-      /* Dark Theme (AMOLED Slate / Deep Charcoal) */
-      --md-sys-color-bg: #090D16;
+      /* Dark Theme (Obsidian Slate / Atmospheric Depth) */
+      --md-sys-color-bg: #0B1220;
+      --md-sys-color-bg-gradient: radial-gradient(ellipse at 50% 0%, #13203A 0%, #0B1220 70%);
+      --board-cell-inset-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.42);
+      --tray-dock-bg: rgba(15, 23, 42, 0.62);
+      --tray-dock-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.44), 0 1px 0 rgba(255, 255, 255, 0.05);
+      --score-card-bg: rgba(19, 28, 46, 0.72);
       --md-sys-color-surface: #131A29;
       --md-sys-color-surface-container: #182236;
       --md-sys-color-surface-container-high: #202D47;
@@ -84,6 +94,8 @@
       overflow: hidden;
       touch-action: none;
       background-color: var(--md-sys-color-bg);
+      background-image: var(--md-sys-color-bg-gradient);
+      background-repeat: no-repeat;
       color: var(--md-sys-color-on-surface);
       font-family: var(--font-family);
       -webkit-tap-highlight-color: transparent;
@@ -142,7 +154,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 4px 2px;
+      padding: 2px 2px;
       flex-shrink: 0;
       gap: 8px;
     }
@@ -283,14 +295,14 @@
       stroke-linejoin: round;
     }
 
-    /* Scoreboard & Laya Rhythm (Laya Meter) */
+    /* Scoreboard & Laya Rhythm (Compact Ergonomic Hero HUD) */
     .score-card {
-      background: var(--md-sys-color-surface);
+      background: var(--score-card-bg);
       border-radius: 16px;
-      padding: 8px 14px 8px 14px;
-      box-shadow: var(--elevation-1);
+      padding: 7px 14px 7px 14px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
       border: 1px solid var(--md-sys-color-outline-variant);
-      margin-bottom: 4px;
+      margin-bottom: 2px;
       flex-shrink: 0;
       position: relative;
       overflow: hidden;
@@ -300,6 +312,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     .score-block {
@@ -308,28 +321,55 @@
     }
 
     .score-label {
-      font-size: 0.65rem;
+      font-size: 0.6rem;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
       color: var(--md-sys-color-on-surface-variant);
     }
 
     .score-number {
-      font-size: 1.55rem;
+      font-size: 1.85rem;
       font-weight: 900;
-      line-height: 1.1;
+      line-height: 1.05;
       letter-spacing: -0.03em;
       color: var(--md-sys-color-on-surface);
     }
 
+    #current-score,
+    #best-score,
+    #go-score,
+    .leaderboard-score {
+      font-variant-numeric: tabular-nums;
+    }
+
     .best-score-block {
       text-align: right;
+      align-items: flex-end;
+    }
+
+    .best-label-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+
+    .best-trophy-icon {
+      width: 11px;
+      height: 11px;
+      fill: none;
+      stroke: #F59E0B;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
     }
 
     .best-score-number {
-      font-size: 1.1rem;
-      font-weight: 700;
+      font-size: 1.02rem;
+      font-weight: 800;
+      line-height: 1.15;
       color: var(--md-sys-color-on-surface-variant);
     }
 
@@ -379,23 +419,24 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-top: 4px;
+      margin-top: 2px;
     }
 
     .laya-meter-title {
-      font-size: 0.62rem;
+      font-size: 0.56rem;
       font-weight: 700;
       color: var(--md-sys-color-on-surface-variant);
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
+      opacity: 0.85;
     }
 
     .cadence-track {
       width: 100%;
-      height: 4px;
+      height: 3px;
       background: var(--md-sys-color-surface-container-high);
       border-radius: 999px;
-      margin-top: 4px;
+      margin-top: 3px;
       overflow: hidden;
       position: relative;
     }
@@ -416,7 +457,7 @@
       justify-content: flex-end;
       width: 100%;
       max-width: 440px;
-      margin: 4px auto 6px auto;
+      margin: 2px auto 3px auto;
       padding: 0 4px;
     }
 
@@ -485,16 +526,42 @@
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
-      max-width: min(88vw, 400px, 46dvh);
+      max-width: min(92vw, 416px, 50dvh);
       background: var(--md-sys-color-surface-container);
       border-radius: 18px;
       padding: 8px;
       box-shadow: inset 0 2px 6px rgba(0,0,0,0.12), var(--elevation-2);
-      border: 1px solid var(--md-sys-color-outline-variant);
+      border: 1.5px solid var(--md-sys-color-outline-variant);
       display: grid;
       gap: 3px;
       user-select: none;
       touch-action: none;
+      transition: border-color 280ms ease, box-shadow 280ms ease;
+    }
+
+    /* Laya Flow Peripheral Board Aura (1x -> 2x -> 3x+) */
+    .grid-container.laya-tier-1 {
+      border-color: rgba(56, 189, 248, 0.52);
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.14),
+        0 0 18px rgba(56, 189, 248, 0.24),
+        var(--elevation-2);
+    }
+
+    .grid-container.laya-tier-2 {
+      border-color: rgba(245, 158, 11, 0.68);
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.14),
+        0 0 24px rgba(245, 158, 11, 0.34),
+        var(--elevation-2);
+    }
+
+    .grid-container.laya-tier-3 {
+      border-color: rgba(251, 146, 60, 0.82);
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.14),
+        0 0 30px rgba(251, 146, 60, 0.44),
+        var(--elevation-2);
     }
 
     .grid-8 {
@@ -514,11 +581,12 @@
       padding: 6px;
     }
 
-    /* Board Cells */
+    /* Board Cells (Recessed Empty Slots) */
     .board-cell {
       border-radius: 5px;
       background: var(--board-cell-bg);
       border: 1px solid var(--board-cell-border);
+      box-shadow: var(--board-cell-inset-shadow);
       position: relative;
       transition: background-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
       display: flex;
@@ -531,24 +599,30 @@
       border-radius: 4px;
     }
 
-    /* Placed Brick Tile Styling (Tactile Material Block) */
-    .board-cell.filled {
+    /* Placed Brick Tile Styling (Satin-Matte 3D Beveled Tiles) */
+    .board-cell.filled,
+    .mini-cell.filled {
       border: 1px solid var(--board-cell-filled-border);
       box-shadow:
-        inset 1px 1px 0 rgba(255, 255, 255, 0.45),
-        inset -1.5px -1.5px 0 rgba(0, 0, 0, 0.25),
-        0 2px 4px rgba(0,0,0,0.2);
-      animation: cellDropIn 200ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        inset 0 2px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -3px 0 rgba(0, 0, 0, 0.28),
+        0 1px 2px rgba(0, 0, 0, 0.22);
+    }
+
+    .board-cell.filled {
+      animation: cellDropIn 140ms cubic-bezier(0.22, 1.4, 0.36, 1);
     }
 
     @keyframes cellDropIn {
-      0% { transform: scale(0.7); opacity: 0.6; }
+      0% { transform: scale(0.88); opacity: 0.75; }
+      62% { transform: scale(1.05); opacity: 1; }
       100% { transform: scale(1); opacity: 1; }
     }
 
-    /* Clearing Row/Col Animation (Compositor-Only Transform + Opacity Flash) */
+    /* Clearing Row/Col Animation (Staggered Wave + Compositor-Only Flash) */
     .board-cell.clearing {
       animation: cellPopClear 280ms cubic-bezier(0.2, 0, 0, 1) forwards;
+      animation-delay: var(--clear-delay, 0ms);
       z-index: 5;
     }
 
@@ -560,6 +634,7 @@
       background: #FFFFFF;
       pointer-events: none;
       animation: cellClearFlash 280ms cubic-bezier(0.2, 0, 0, 1) forwards;
+      animation-delay: var(--clear-delay, 0ms);
     }
 
     @keyframes cellPopClear {
@@ -645,18 +720,18 @@
       z-index: 15;
     }
 
-    /* Piece Tray Section */
+    /* Piece Tray Section (Unified Soft Recessed Dock) */
     .tray-container {
-      background: var(--md-sys-color-surface);
+      background: var(--tray-dock-bg);
       border-radius: 20px;
-      padding: 10px 8px;
-      box-shadow: var(--elevation-1);
+      padding: 8px 8px;
+      box-shadow: var(--tray-dock-shadow);
       border: 1px solid var(--md-sys-color-outline-variant);
       display: grid;
-      gap: 8px;
-      margin-top: 4px;
+      gap: 6px;
+      margin-top: 2px;
       flex-shrink: 0;
-      min-height: 94px;
+      min-height: 90px;
       align-items: center;
       justify-content: center;
     }
@@ -674,10 +749,10 @@
     }
 
     .tray-slot {
-      height: 82px;
-      background: var(--md-sys-color-surface-container);
+      height: 78px;
+      background: transparent;
       border-radius: 14px;
-      border: 1px dashed var(--md-sys-color-outline);
+      border: 1px solid transparent;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -698,7 +773,7 @@
     }
 
     .tray-slot.empty {
-      border: 1px dashed var(--md-sys-color-outline-variant);
+      border: 1px solid transparent;
       background: transparent;
       cursor: default;
     }
@@ -709,6 +784,7 @@
       gap: 2px;
       transition: transform var(--transition-spring), opacity var(--transition-fast);
       pointer-events: auto;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.24));
     }
 
     .tray-piece.unplaceable {
@@ -719,8 +795,9 @@
     .tray-piece-tile {
       border-radius: 3px;
       box-shadow:
-        inset 0.5px 0.5px 0 rgba(255, 255, 255, 0.4),
-        inset -1px -1px 0 rgba(0, 0, 0, 0.2);
+        inset 0 2px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -3px 0 rgba(0, 0, 0, 0.28),
+        0 1px 2px rgba(0, 0, 0, 0.22);
     }
 
     /* Floating Drag Avatar (Positioned 75px above touch/cursor point) */
@@ -744,9 +821,9 @@
     #drag-avatar .drag-tile {
       border-radius: 5px;
       box-shadow:
-        inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.5),
-        inset -2px -2px 0 rgba(0, 0, 0, 0.3),
-        0 4px 8px rgba(0,0,0,0.3);
+        inset 0 2px 0 rgba(255, 255, 255, 0.26),
+        inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+        0 4px 8px rgba(0, 0, 0, 0.28);
     }
 
     /* Modals & Dialogs (Material 3 Dialogs) */
@@ -1289,7 +1366,7 @@
     /* Sticky Settings Top Action Bar */
     .settings-top-actions {
       position: sticky;
-      top: -8px;
+      top: 0;
       z-index: 20;
       display: flex;
       align-items: center;
@@ -1458,6 +1535,33 @@
       padding: 3px 10px;
       border-radius: 999px;
       box-shadow: 0 2px 6px rgba(154, 52, 18, 0.4);
+    }
+
+    .delta-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px auto 0 auto;
+      background: var(--md-sys-color-surface-container-high);
+      color: var(--md-sys-color-on-surface-variant);
+      border: 1px solid var(--md-sys-color-outline-variant);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta-pill.is-record {
+      background: linear-gradient(135deg, #B45309, #9A3412);
+      color: #FFFFFF;
+      border-color: transparent;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(154, 52, 18, 0.4);
+    }
+
+    .delta-pill[hidden] {
+      display: none !important;
     }
 
     .stats-summary-grid {
@@ -1768,11 +1872,55 @@
     }
 
     /* ==========================================================================
+       MATERIAL 3 BOTTOM SHEETS ON MOBILE (max-width: 640px)
+       ========================================================================== */
+    @media (max-width: 640px) {
+      #modal-settings.modal-backdrop,
+      #modal-leaderboard.modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      #modal-settings .m3-dialog,
+      #modal-leaderboard .m3-dialog {
+        width: 100%;
+        max-width: 100%;
+        border-radius: 24px 24px 0 0;
+        max-height: 86dvh;
+        padding: 12px 20px max(20px, env(safe-area-inset-bottom)) 20px;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        transform: translateY(28px);
+        transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+      }
+
+      #modal-settings.open .m3-dialog,
+      #modal-leaderboard.open .m3-dialog {
+        transform: translateY(0);
+      }
+
+      #modal-settings .m3-dialog::before,
+      #modal-leaderboard .m3-dialog::before {
+        content: "";
+        display: block;
+        width: 36px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--md-sys-color-outline);
+        opacity: 0.7;
+        margin: 0 auto 2px auto;
+        flex-shrink: 0;
+      }
+    }
+
+    /* ==========================================================================
        REDUCED MOTION ACCESSIBILITY
        ========================================================================== */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
@@ -1783,7 +1931,13 @@
       .tutorial-drop-ripple,
       .tutorial-glider,
       .tutorial-hint-pill,
+      .board-cell.filled,
       .board-cell.line-preview::after {
         animation: none !important;
+      }
+
+      #modal-settings .m3-dialog,
+      #modal-leaderboard .m3-dialog {
+        transform: none !important;
       }
     }

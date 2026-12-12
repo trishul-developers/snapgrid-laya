@@ -117,14 +117,17 @@ export class SoundEngine {
     this.playTone(130, 'sawtooth', 0.12, 0.1);
   }
 
-  lineClear(lines, combo) {
+  lineClear(lineCount, combo = 1) {
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
 
-    const baseFreq = 330 * Math.pow(1.08, Math.min(combo, 12));
+    // Gentle semitone pitch-shift upward as combo climbs (1x -> 2x -> 3x -> 4x+, capped cleanly at +7 semitones)
+    const comboLevel = Number.isFinite(combo) ? combo : 1;
+    const semitoneSteps = Math.min(Math.max(0, comboLevel - 1), 7);
+    const baseFreq = 330 * Math.pow(2, semitoneSteps / 12);
     const notes = [baseFreq, baseFreq * 1.25, baseFreq * 1.5, baseFreq * 2];
-    const count = Math.min(4, lines + 1);
+    const count = Math.min(4, lineCount + 1);
     for (let idx = 0; idx < count; idx++) {
       this.playTone(notes[idx], 'sine', 0.22, 0.2, idx * 0.06);
     }
